@@ -1,0 +1,1504 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Hantu Indonesia — Point and Click</title>
+    <style>
+      /* Font judul Nosifer dibundel LOKAL (lisensi OFL) — game tidak melakukan
+         network request apa pun saat jalan, sesuai aturan lomba. */
+      @font-face { font-family: "Nosifer"; font-style: normal; font-weight: 400; font-display: swap;
+        src: url("assets/fonts/nosifer-latin.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "Nosifer"; font-style: normal; font-weight: 400; font-display: swap;
+        src: url("assets/fonts/nosifer-latin-ext.woff2") format("woff2");
+        unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #06090f; }
+      body {
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #e9e2cf;
+        -webkit-user-select: none; user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #stage { position: fixed; inset: 0; }
+      #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; touch-action: none; }
+      #vignette { position: absolute; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 52%, rgba(2,4,10,.68) 100%); }
+      #fade { position: absolute; inset: 0; background: #000; opacity: 1; pointer-events: none; transition: opacity .7s ease; z-index: 40; }
+
+      /* ---------- HUD ---------- */
+      #hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: flex-end; align-items: flex-start;
+        padding: 10px 12px; pointer-events: none; z-index: 20; }
+      #btnSound { pointer-events: auto; background: rgba(10,14,24,.82); border: 1px solid #44506b; color: #cfd8ec;
+        border-radius: 6px; padding: 7px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
+      #btnSound:hover { border-color: #8a6d3b; color: #f3d489; }
+
+      /* ---------- Tooltip ---------- */
+      #tooltip { position: fixed; z-index: 30; pointer-events: none; background: rgba(8,10,18,.92); color: #ffe9a8;
+        border: 1px solid #8a6d3b; border-radius: 5px; padding: 4px 9px; font-size: 13.5px; font-weight: 600;
+        transform: translate(-50%, -160%); display: none; white-space: nowrap; }
+
+      /* ---------- Dialog ---------- */
+      #dialog { position: absolute; left: 50%; transform: translateX(-50%); bottom: 118px; width: min(880px, calc(100% - 24px));
+        background: linear-gradient(180deg, rgba(16,20,34,.96), rgba(8,11,20,.97)); border: 1.5px solid #8a6d3b; border-radius: 10px;
+        padding: 12px 18px 10px; z-index: 25; display: none; cursor: pointer; box-shadow: 0 8px 30px rgba(0,0,0,.65); }
+      /* Varian dialog Nenek Gayung: kotak lebih ramping di tengah
+         dengan ruang kosong di kiri-kanan, seperti contoh dari pengguna —
+         Nenek di kanan jauh & Bima di kiri tetap terlihat utuh. */
+      #dialog.narrow { width: min(600px, calc(100% - 32px)); }
+      #dlgName { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 16px; color: #f3d489; margin-bottom: 3px; letter-spacing: .02em; }
+      #dlgText { font-size: 17.5px; line-height: 1.45; color: #f2ecd9; min-height: 26px; }
+      #dlgNext { text-align: right; font-size: 12.5px; color: #9fb0cf; margin-top: 4px; animation: blink 1.2s infinite; }
+      @keyframes blink { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+      #dlgChoices { display: none; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+      #dlgChoices button { flex: 1 1 200px; min-height: 44px; font-size: 16px; font-family: inherit; cursor: pointer;
+        background: #232c47; color: #ffe9a8; border: 1.5px solid #8a6d3b; border-radius: 8px; padding: 8px 12px; }
+      #dlgChoices button:hover { background: #2f3a5c; }
+
+      /* ---------- Panel intro scene: penjelasan hantu ----------
+         Muncul tiap scene dibuka (sebelum dialog Mama Gufron): judul
+         hantu/tempat + penjelasan kejahatan yang ia lakukan ke penduduk.
+         BUKAN badge nama scene — badge penomoran scene tetap dihapus. */
+      #sceneCard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100% - 32px));
+        background: linear-gradient(180deg, rgba(16,20,34,.97), rgba(8,11,20,.98)); border: 1.5px solid #8a6d3b; border-radius: 12px;
+        padding: 22px 26px 16px; z-index: 35; display: none; cursor: pointer; box-shadow: 0 14px 44px rgba(0,0,0,.7); text-align: center; }
+      #scTitle { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: clamp(21px, 3.4vw, 27px);
+        color: #f3d489; margin-bottom: 10px; letter-spacing: .02em; }
+      #scText { font-size: 16.5px; line-height: 1.6; color: #f2ecd9; }
+      #scNext { text-align: center; font-size: 12.5px; color: #9fb0cf; margin-top: 14px; animation: blink 1.2s infinite; }
+
+      /* ---------- Inventory ---------- */
+      #invWrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 22;
+        background: linear-gradient(180deg, rgba(12,15,26,.88), rgba(5,7,13,.97)); border-top: 1.5px solid #57471f;
+        padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); }
+      #hintBar { text-align: center; font-size: 13px; color: #aebadd; min-height: 17px; margin-bottom: 5px; }
+      #hintBar b { color: #ffe9a8; }
+      #invRow { display: flex; align-items: center; gap: 8px; }
+      #invLabel { font-family: Georgia, serif; font-weight: 700; color: #f3d489; font-size: 15px; white-space: nowrap;
+        border-right: 1px solid #57471f; padding-right: 10px; margin-right: 2px; }
+      #invSlots { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
+      .slot { flex: 0 0 auto; width: 62px; height: 62px; border: 1.5px solid #3c4763; border-radius: 8px; background: rgba(20,26,44,.85);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; padding: 3px; position: relative;
+        font: inherit; color: inherit; }
+      .slot img { max-width: 52px; max-height: 40px; object-fit: contain; pointer-events: none; }
+      .slot span { font-size: 9.5px; line-height: 1.1; color: #cfd8ec; text-align: center; pointer-events: none; margin-top: 2px; }
+      .slot:hover { border-color: #8a6d3b; }
+      .slot.sel { border-color: #ffd75e; box-shadow: 0 0 0 2px rgba(255,215,94,.45), 0 0 14px rgba(255,215,94,.35); background: rgba(52,44,18,.9); }
+      .slot.used { opacity: .45; }
+
+      /* ---------- Title & Tamat ---------- */
+      .overlay { position: absolute; inset: 0; z-index: 50; display: flex; align-items: safe center; justify-content: center;
+        background: radial-gradient(ellipse at 50% 35%, rgba(20,28,52,.88), rgba(3,5,10,.96) 75%); padding: 18px; overflow-y: auto; }
+      #titleScreen { background: linear-gradient(180deg, rgba(3,4,9,.30), rgba(3,4,9,.38) 46%, rgba(3,4,9,.72) 88%),
+        url("assets/title-hero.webp") center / cover no-repeat, #06090f; }
+      #titleScreen .card { background: transparent; border: none; box-shadow: none; max-width: 780px; padding-top: 10px; }
+      #titleScreen .moon { display: none; }
+      /* Judul horor dua warna seperti poster: HANTU putih tulang, INDONESIA merah darah menetes */
+      #titleScreen .card h1 { font-family: "Nosifer", Georgia, "Times New Roman", serif; font-weight: 400;
+        font-size: clamp(40px, 8.5vw, 76px); line-height: 1.16; letter-spacing: .01em; margin-bottom: 10px; }
+      #titleScreen .card h1 .t1 { color: #e8e4da; text-shadow: 0 2px 0 #9aa0a8, 0 4px 6px rgba(0,0,0,.85), 0 10px 34px rgba(0,0,0,.9); }
+      #titleScreen .card h1 .t2 { color: #d21f14; text-shadow: 0 3px 0 #5f0803, 0 6px 10px rgba(0,0,0,.85), 0 0 34px rgba(210,31,20,.45); }
+      #titleScreen .card p { text-shadow: 0 2px 8px rgba(0,0,0,.95), 0 0 22px rgba(0,0,0,.8); }
+      /* Kotak Cara Bermain: panel kayu gelap dengan kepala merah */
+      #titleScreen .howto { background: linear-gradient(180deg, rgba(30,17,7,.94), rgba(18,9,3,.96));
+        border: 2px solid #7a5a2a; border-radius: 8px; box-shadow: 0 12px 34px rgba(0,0,0,.7), inset 0 0 0 4px rgba(0,0,0,.35);
+        padding: 0 18px 12px; overflow: hidden; }
+      #titleScreen .howto h3 { background: linear-gradient(180deg, #9c1a10, #630c06); color: #ffe9c9; text-align: center;
+        font-size: 19px; letter-spacing: .05em; margin: 0 -18px 12px; padding: 9px 10px;
+        border-bottom: 2px solid #7a5a2a; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+      /* Tombol mulai: merah darah mengkilap berbingkai emas */
+      #titleScreen .bigbtn { background: linear-gradient(180deg, #e03327, #8f130c 55%, #6d0d07); border: 2px solid #d9ab4a;
+        color: #fff3da; text-shadow: 0 2px 4px rgba(0,0,0,.6); box-shadow: 0 8px 30px rgba(0,0,0,.65), 0 0 26px rgba(210,31,20,.35),
+        inset 0 1px 0 rgba(255,255,255,.35); }
+      #titleScreen .bigbtn:hover { background: linear-gradient(180deg, #ef4436, #a81810 55%, #7d100a); }
+      .card { max-width: 680px; width: 100%; text-align: center; background: rgba(10,14,26,.72); border: 1.5px solid #8a6d3b;
+        border-radius: 14px; padding: 30px 30px 26px; box-shadow: 0 20px 60px rgba(0,0,0,.7); }
+      .card h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(34px, 6.5vw, 58px); margin: 0 0 4px; color: #f6dc8e;
+        letter-spacing: .04em; text-shadow: 0 3px 18px rgba(0,0,0,.8); font-weight: 700; }
+      .card h2 { font-family: Georgia, serif; font-size: clamp(15px, 2.6vw, 19px); margin: 0 0 18px; color: #b9c6e2; font-weight: 400; font-style: italic; }
+      .card p { font-size: 16px; line-height: 1.55; color: #e6dfc8; }
+      .howto { text-align: left; margin: 18px auto 6px; max-width: 520px; background: rgba(255,255,255,.045);
+        border: 1px solid #3c4763; border-radius: 10px; padding: 14px 18px; }
+      .howto h3 { margin: 0 0 8px; font-family: Georgia, serif; color: #f3d489; font-size: 16px; }
+      .howto li { font-size: 14.5px; line-height: 1.5; margin-bottom: 5px; color: #d8d2bd; }
+      .bigbtn { margin-top: 20px; font-family: Georgia, serif; font-size: 20px; font-weight: 700; letter-spacing: .03em;
+        background: linear-gradient(180deg, #7a5c1e, #57400f); color: #ffeeb8; border: 1.5px solid #d9ab4a; border-radius: 10px;
+        padding: 14px 38px; min-height: 54px; cursor: pointer; box-shadow: 0 6px 22px rgba(0,0,0,.55); }
+      .bigbtn:hover { background: linear-gradient(180deg, #8f6d24, #66500f); }
+      /* ---------- Layar penutup TAMAT: FULL LAYAR ----------
+         Gambar malam mengisi seluruh layar dari ujung ke ujung (cover,
+         tanpa hitam di pinggir mana pun) — bukan lagi kartu di tengah
+         layar hitam. Overlay tanpa padding, kartu transparan selebar &
+         setinggi layar, tanpa border / radius / bayangan kartu. */
+      #tamatScreen { display: none; padding: 0; overflow: hidden;
+        background: url("assets/tamat-bg.webp") center / cover no-repeat, #0a1122; }
+      .moon { font-size: 40px; color: #f6dc8e; text-shadow: 0 0 24px rgba(246,220,142,.8); }
+      #tamatScreen .card { position: relative; max-width: none; width: 100%; height: 100%;
+        padding: 0; overflow: hidden; border: none; border-radius: 0;
+        background: transparent; box-shadow: none; }
+      .tamatShade { position: absolute; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse 82% 70% at 50% 46%, rgba(5,8,18,.55), rgba(5,8,18,.28) 55%, rgba(5,8,18,0) 82%); }
+      /* Isi TAMAT disusun sebagai SATU kolom flex vertikal di tengah layar:
+         judul -> subjudul -> cerita -> penutup -> tombol, dengan gap tetap
+         antarblok. Tidak ada posisi absolut per elemen, jadi tidak ada
+         blok yang bisa saling menumpuk. */
+      .tamatInner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; padding: clamp(16px, 4vh, 40px) clamp(16px, 5vw, 48px); gap: clamp(12px, 2.4vh, 24px);
+        overflow-y: auto; }
+      /* Latar gelap tipis di belakang judul: bulan purnama tetap terlihat
+         (tembus cahaya di sekeliling & di balik panel), judul tetap terbaca. */
+      .tamatTitleRow { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 2.2vw, 24px);
+        background: rgba(4,7,16,.48); border: 1px solid rgba(210,31,20,.55); border-radius: 14px;
+        padding: 6px clamp(14px, 2.8vw, 30px) 10px; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+      .tamatTitleRow svg { width: clamp(56px, 11vw, 120px); height: auto; flex: 0 0 auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+      #tamatScreen .card h1 { font-size: clamp(44px, 8.5vw, 92px); line-height: 1.15; margin: 0; color: #d21f14; letter-spacing: .05em;
+        text-shadow: 0 3px 0 #5f0803, 0 6px 10px rgba(0,0,0,.85), 0 0 34px rgba(210,31,20,.45); }
+      #tamatScreen .card h2 { margin: 0; font-size: clamp(18px, 3vw, 30px); line-height: 1.3; color: #efe9d8;
+        text-shadow: 0 2px 8px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.8); }
+      #tamatScreen .card .tamatStory { width: min(680px, 92%); margin: 0; background: rgba(4,7,16,.38); border: 1px solid rgba(210,31,20,.35); border-radius: 10px;
+        padding: 10px 16px;
+        font-size: clamp(14.5px, 2vw, 20px); line-height: 1.55; color: #f4efe0; text-shadow: 0 2px 7px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.75); }
+      #tamatScreen .card .tamatEnd { width: min(680px, 92%); margin: 0;
+        font-size: clamp(14.5px, 2vw, 20px); line-height: 1.55; color: #f4efe0; text-shadow: 0 2px 7px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.75); }
+      /* Tombol Main Lagi: merah darah mengkilap berbingkai emas, sama seperti
+         tombol Mulai Bermain di title screen (bukan lagi emas). */
+      #tamatScreen .bigbtn { margin: clamp(6px, 1.5vh, 14px) 0 0; flex: 0 0 auto;
+        font-size: clamp(17px, 2.4vw, 24px); padding: 12px clamp(28px, 5vw, 52px); min-width: min(300px, 80vw); min-height: 52px;
+        background: linear-gradient(180deg, #e03327, #8f130c 55%, #6d0d07); color: #fff3da;
+        border: 2px solid #d9ab4a; border-radius: 10px; text-shadow: 0 2px 4px rgba(0,0,0,.6);
+        box-shadow: 0 8px 30px rgba(0,0,0,.65), 0 0 26px rgba(210,31,20,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+      #tamatScreen .bigbtn:hover { background: linear-gradient(180deg, #ef4436, #a81810 55%, #7d100a); }
+
+      @media (max-width: 640px) {
+        #dialog { bottom: 128px; }
+        #dlgText { font-size: 16px; }
+        .slot { width: 56px; height: 56px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="game"></canvas>
+      <div id="vignette"></div>
+      <div id="hud">
+        <button id="btnSound" type="button">Suara: Nyala</button>
+      </div>
+      <div id="dialog">
+        <div id="dlgName"></div>
+        <div id="dlgText"></div>
+        <div id="dlgChoices"></div>
+        <div id="dlgNext">Klik untuk lanjut ▸</div>
+      </div>
+      <div id="sceneCard">
+        <div id="scTitle"></div>
+        <div id="scText"></div>
+        <div id="scNext">Klik untuk lanjut ▸</div>
+      </div>
+      <div id="invWrap">
+        <div id="hintBar">Klik tanah untuk berjalan • Klik benda atau tokoh untuk memeriksa • Pilih benda di tas, lalu klik sasarannya untuk memakai.</div>
+        <div id="invRow">
+          <div id="invLabel">🎒 Tas Bima</div>
+          <div id="invSlots"></div>
+        </div>
+      </div>
+      <div id="tooltip"></div>
+      <div id="fade"></div>
+
+      <div class="overlay" id="titleScreen">
+        <div class="card">
+          <div class="moon">☾</div>
+          <h1><span class="t1">HANTU</span><br /><span class="t2">INDONESIA</span></h1>
+          <p>Malam ini, desa digentayangi banyak sekali hantu. Bima, anak pemberani dari desa,
+             ditemani <b>Mama Gufron</b> — sesepuh berjubah gelap bertongkat — akan menghadapi Kuntilanak bermata merah,
+             Genderuwo hitam raksasa, Sundel Bolong, dan Nenek Gayung. Dari balik kabut ikut mengintai Pocong yang melompat-lompat,
+             Tuyul yang mengintip dari pagar, dan Wewe Gombel yang bersembunyi di bayang pohon — sebelum semua arwah pulang di Makam Beringin.</p>
+          <div class="howto">
+            <h3>Cara Bermain</h3>
+            <ul>
+              <li><b>Klik tanah</b> — Bima berjalan ke sana. Kamera mengikuti Bima.</li>
+              <li><b>Klik benda / tokoh</b> — Bima menghampiri dan memeriksanya. Arahkan kursor untuk melihat nama hotspot.</li>
+              <li><b>Klik benda di Tas Bima</b> untuk memilihnya, lalu <b>klik sasarannya</b> untuk memakai benda itu.</li>
+              <li><b>Klik kotak dialog</b> untuk melanjutkan percakapan.</li>
+              <li><b>Klik Mama Gufron</b> kapan pun untuk meminta petunjuk di scene itu.</li>
+              <li><b>Keyboard:</b> tombol panah untuk melangkah, <b>Tab</b> untuk menyorot hotspot, <b>Enter</b> untuk memakai yang tersorot.</li>
+              <li>Selesaikan kelima scene sampai kartu <b>TAMAT</b>.</li>
+            </ul>
+          </div>
+          <p id="bootError" style="display:none;color:#ff9d8a;font-weight:600;"></p>
+          <p id="bootWarn" style="display:none;color:#f3d489;font-size:13.5px;"></p>
+          <button class="bigbtn" id="btnStart" type="button">Mulai Bermain</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="tamatScreen">
+        <div class="card">
+          <div class="tamatShade"></div>
+          <div class="tamatInner">
+          <div class="tamatTitleRow">
+            <svg viewBox="0 0 120 24" fill="none" stroke="#d21f14" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M118 12 H60" /><path d="M60 12 c-8 0 -12 -7 -19 -7 c-6 0 -9 4 -9 7 c0 3 2 5 5 5 c2.4 0 4 -1.6 4 -3.6 c0 -1.7 -1.2 -2.8 -2.8 -2.8" /><path d="M32 12 c-6 6 -12 7 -20 5" /><rect x="50" y="8" width="8" height="8" transform="rotate(45 54 12)" fill="#d21f14" stroke="none" /></svg>
+            <h1>TAMAT</h1>
+            <svg viewBox="0 0 120 24" fill="none" stroke="#d21f14" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M118 12 H60" /><path d="M60 12 c-8 0 -12 -7 -19 -7 c-6 0 -9 4 -9 7 c0 3 2 5 5 5 c2.4 0 4 -1.6 4 -3.6 c0 -1.7 -1.2 -2.8 -2.8 -2.8" /><path d="M32 12 c-6 6 -12 7 -20 5" /><rect x="50" y="8" width="8" height="8" transform="rotate(45 54 12)" fill="#d21f14" stroke="none" /></svg>
+          </div>
+          <h2>Semua arwah telah pulang</h2>
+          <p class="tamatStory">Lentera di nisan besar Makam Beringin menyala terang.<br />
+             Laras (Kuntilanak), Genderuwo, Sundel Bolong,<br />
+             dan Nenek Gayung telah pulang dengan damai.<br />
+             Desa pun tidur nyenyak malam ini — berkat keberanian<br />
+             Bima dan petunjuk Mama Gufron.</p>
+          <p class="tamatEnd"><span id="tamatWaktu"></span><br />Terima kasih telah bermain!</p>
+          <button class="bigbtn" id="btnAgain" type="button">Main Lagi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+<script>
+"use strict";
+/* ============================================================
+   HANTU INDONESIA — point-and-click 5 scene
+   Semua aset lokal (assets/), tanpa network request selain file
+   lokal artifact ini. Suara: WebAudio. Font: sistem lokal.
+   ============================================================ */
+
+/* ---------------- Aset ----------------
+   PENTING: sprite dikirim sebagai frame yang SUDAH dipotong & dibuang latar
+   magentanya saat build (folder assets/f/). Halaman ini TIDAK PERNAH membaca
+   piksel gambar (getImageData) — di klien aplikasi, gambar datang lewat
+   jembatan aset lintas-origin sehingga kanvas yang menggambarnya jadi
+   "tainted" dan getImageData melempar SecurityError. Versi lama memotong
+   sheet di runtime, jadi semua tokoh jatuh ke frame transparan cadangan:
+   latar tampil, tapi Bima & para hantu tidak terlihat sama sekali. Dengan
+   frame jadi, halaman cukup drawImage — aman di origin mana pun. */
+const ASSET = {
+  bg: ["assets/bg-waru.webp","assets/bg-rumah.webp","assets/bg-sumur.webp","assets/bg-bambu.webp","assets/bg-makam.webp"]
+};
+const FRAME_FILES = {
+  bimaWalk:   [0,1,2,3,4,5,6].map(i => "assets/f/bima-walk-" + i + ".webp"),
+  bimaAct:    [0,1,2,3].map(i => "assets/f/bima-act-" + i + ".webp"),
+  bimaJump:   ["assets/f/bima-jump-0.webp"],
+  gufron:     [0,1,2,3].map(i => "assets/f/gufron-" + i + ".webp"),
+  kunti:      [0,1,2].map(i => "assets/f/kunti-" + i + ".webp"),
+  laras:      [0,1,2,3].map(i => "assets/f/laras-" + i + ".webp"),
+  gend:       [0,1,2,3].map(i => "assets/f/gend-" + i + ".webp"),
+  sundel:     [0,1,2].map(i => "assets/f/sundel-" + i + ".webp"),
+  nenek:      [0,1,2,3].map(i => "assets/f/nenek-" + i + ".webp")
+};
+const ITEM_FILES = {
+  korek: "assets/f/item-korek.webp",     senter: "assets/f/item-senter.webp",
+  paku: "assets/f/item-paku.webp",       palu: "assets/f/item-palu.webp",
+  tangga: "assets/f/item-tangga.webp",   pemukul: "assets/f/item-pemukul.webp",
+  kentongan: "assets/f/item-kentongan.webp", timba: "assets/f/item-timba.webp",
+  tali: "assets/f/item-tali.webp",       sisir: "assets/f/item-sisir.webp",
+  gayung: "assets/f/item-gayung.webp",   lentera: "assets/f/item-lentera.webp"
+};
+/* Dimensi drawable (Image hasil muat ATAU canvas cadangan) */
+function FW(o){ return o.naturalWidth || o.width; }
+function FH(o){ return o.naturalHeight || o.height; }
+const ITEM_DEFS = {
+  korek:   { name: "Korek Api" },
+  senter:  { name: "Senter" },
+  paku:    { name: "Paku Besi" },
+  palu:    { name: "Palu" },
+  tangga:  { name: "Tangga Kayu" },
+  pemukul: { name: "Pemukul Kayu" },
+  kentongan:{ name: "Kentongan" },
+  timba:   { name: "Timba" },
+  tali:    { name: "Tali" },
+  sisir:   { name: "Sisir Cendana" },
+  gayung:  { name: "Gayung Kayu" },
+  lentera: { name: "Lentera" }
+};
+function loadImg(src){ return new Promise((res, rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = rej; i.src = src; }); }
+
+/* Pemuat tangguh: satu gambar yang gagal TIDAK boleh membunuh seluruh game.
+   Di klien aplikasi, gambar dimuat lewat jembatan aset yang bisa gagal sesaat
+   (koneksi lambat / jembatan sibuk) — versi lama memuat 18 gambar sekaligus
+   dengan Promise.all, jadi SATU kegagalan saja membuat layar judul berhenti
+   di "Aset gambar gagal dimuat" selamanya. Sekarang: antrean konkurensi kecil,
+   tiap gambar dicoba sampai 4x dengan jeda dan batas waktu per percobaan. */
+const bootDelay = ms => new Promise(r => setTimeout(r, ms));
+async function loadImgRetry(src){
+  for (let attempt = 0; attempt < 4; attempt++){
+    if (attempt) await bootDelay(500 * attempt);
+    try {
+      return await Promise.race([
+        loadImg(src),
+        bootDelay(25000).then(()=>{ throw new Error("timeout " + src); })
+      ]);
+    } catch(e){ /* coba lagi */ }
+  }
+  return null;
+}
+async function runPool(jobs, limit, fn){
+  let idx = 0;
+  const workers = [];
+  for (let k = 0; k < Math.min(limit, jobs.length); k++){
+    workers.push((async ()=>{ while (idx < jobs.length){ const job = jobs[idx++]; await fn(job); } })());
+  }
+  await Promise.all(workers);
+}
+/* Cadangan bila sebuah gambar benar-benar tidak bisa dimuat: latar diganti
+   kanvas lukisan malam 2048x1152 (world() membaca naturalWidth darinya),
+   sprite/ikon diganti frame transparan — game tetap jalan sampai TAMAT. */
+function placeholderBg(seed){
+  const c = document.createElement("canvas"); c.width = 2048; c.height = 1152;
+  const x = c.getContext("2d");
+  const grad = x.createLinearGradient(0, 0, 0, 1152);
+  grad.addColorStop(0, "#0a1224"); grad.addColorStop(0.55, "#0d1830"); grad.addColorStop(1, "#05080f");
+  x.fillStyle = grad; x.fillRect(0, 0, 2048, 1152);
+  x.fillStyle = "rgba(232,238,255,.85)";
+  x.beginPath(); x.arc(1560 + (seed % 3) * 120, 210, 64, 0, 7); x.fill();
+  x.fillStyle = "rgba(232,238,255,.10)";
+  x.beginPath(); x.arc(1560 + (seed % 3) * 120, 210, 130, 0, 7); x.fill();
+  x.fillStyle = "#03050a";
+  x.beginPath(); x.moveTo(0, 1152);
+  for (let px = 0; px <= 2048; px += 128) x.lineTo(px, 880 + ((px * 7 + seed * 131) % 90));
+  x.lineTo(2048, 1152); x.closePath(); x.fill();
+  c.naturalWidth = c.width; c.naturalHeight = c.height;
+  return c;
+}
+function placeholderFrame(w, h){
+  const c = document.createElement("canvas"); c.width = w || 120; c.height = h || 260;
+  return c;
+}
+
+/* Pemotongan sprite & ikon dilakukan saat build (assets/f/) — lihat
+   catatan di blok Aset. Tidak ada lagi proses piksel di runtime. */
+
+/* ---------------- Audio (WebAudio, tanpa file) ---------------- */
+let AC = null, muted = false;
+function audio(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} } if (AC && AC.state === "suspended") AC.resume(); return AC; }
+function tone(freq, dur, type, vol, slideTo, delay){
+  if (muted) return; const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + (delay || 0);
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.15, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function noiseBurst(dur, freq, vol, type, delay){
+  if (muted) return; const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + (delay || 0);
+  const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+  const buf = ac.createBuffer(1, len, ac.sampleRate); const ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type = type || "bandpass"; f.frequency.value = freq; f.Q.value = 1.1;
+  const g = ac.createGain(); g.gain.value = vol || 0.2;
+  src.connect(f).connect(g).connect(ac.destination); src.start(t0);
+}
+const SFX = {
+  blip(){ tone(620, .06, "square", .045); },
+  pickup(){ tone(784, .12, "sine", .14); tone(1175, .18, "sine", .12, null, .09); },
+  tok(){ noiseBurst(.07, 2400, .5, "bandpass"); tone(1500, .09, "triangle", .3, 700); tone(190, .12, "sine", .35, 90); },
+  tong(delay){ tone(196, .5, "sine", .4, 130, delay || 0); tone(392, .3, "triangle", .16, 260, delay || 0); noiseBurst(.05, 900, .18, "bandpass", delay || 0); },
+  weakKnock(){ tone(320, .12, "sine", .12, 200); },
+  splash(){ noiseBurst(.5, 700, .25, "lowpass"); noiseBurst(.3, 1200, .12, "bandpass", .12); },
+  sparkle(){ [1568, 2093, 2637, 3136].forEach((f, i)=> tone(f, .22, "sine", .09, null, i * .07)); },
+  rustle(){ noiseBurst(.35, 3200, .14, "highpass"); noiseBurst(.25, 2400, .1, "highpass", .1); },
+  roar(){ tone(72, .8, "sawtooth", .22, 55); tone(96, .8, "square", .1, 60, .05); },
+  whisper(){ noiseBurst(.6, 1800, .05, "bandpass"); },
+  chime(){ [523, 659, 784, 1047].forEach((f, i)=> tone(f, .5, "sine", .1, null, i * .13)); },
+  step(){ noiseBurst(.05, 500, .05, "lowpass"); }
+};
+document.getElementById("btnSound").addEventListener("click", (e)=>{
+  muted = !muted; e.target.textContent = muted ? "Suara: Mati" : "Suara: Nyala";
+  if (!muted) SFX.blip();
+});
+
+/* ---------------- Kanvas & kamera ---------------- */
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+let VW = 0, VH = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  VW = window.innerWidth; VH = window.innerHeight;
+  cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
+}
+window.addEventListener("resize", resize); resize();
+
+/* ---------------- State game ---------------- */
+const G = {
+  started: false, scene: 0, busy: false, fade: 1,
+  inventory: [], selected: null, startTime: 0,
+  flags: {}, // per-scene progress
+};
+let SPR = {};       // sprite frames
+let BGS = [];       // background images
+let ITEM_ICON = {}; // id -> canvas
+
+const SCENES = [
+  { name: "Pohon Waru",    ground: 0.905, bimaH: 0.235 },
+  { name: "Rumah Tua",     ground: 0.90,  bimaH: 0.25 },
+  { name: "Sumur Tua",     ground: 0.885, bimaH: 0.235 },
+  { name: "Hutan Bambu",   ground: 0.885, bimaH: 0.235 },
+  { name: "Makam Beringin",ground: 0.90,  bimaH: 0.235 }
+];
+let W = 2048, H = 1152; // ukuran dunia scene aktif
+
+function world(){ return { w: BGS[G.scene].naturalWidth, h: BGS[G.scene].naturalHeight }; }
+function view(){
+  const { w, h } = world();
+  const s = Math.max(VW / w, VH / h);
+  const camMaxX = Math.max(0, w - VW / s);
+  let camX = BIMA.x - (VW / s) / 2; camX = Math.max(0, Math.min(camMaxX, camX));
+  const camY = h - VH / s; // rata bawah: tanah selalu terlihat
+  return { s, camX, camY: Math.max(0, camY) };
+}
+function toWorld(clientX, clientY){
+  const v = view(); const { w, h } = world();
+  return { x: clientX / v.s + v.camX, y: clientY / v.s + v.camY, v };
+}
+
+/* ---------------- Aktor ---------------- */
+function makeActor(frames, x, y, hFrac){
+  return { frames, x, y, hFrac, flip: false, alpha: 1, frame: 0, visible: true, bob: 0 };
+}
+function drawActor(a, t){
+  if (!a.visible || !a.frames.length) return;
+  const { h } = world(); const v = view();
+  const fr = a.frames[Math.max(0, Math.min(a.frames.length - 1, a.frame))];
+  const targetH = a.hFrac * h;
+  const sc = targetH / FH(fr);
+  const dw = FW(fr) * sc, dh = targetH;
+  const sx = (a.x - v.camX) * v.s, sy = (a.y - v.camY) * v.s + (a.bob || 0) * v.s;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
+  ctx.translate(sx, sy);
+  if (a.flip) ctx.scale(-1, 1);
+  ctx.drawImage(fr, -dw / 2 * v.s, -dh * v.s, dw * v.s, dh * v.s);
+  ctx.restore();
+}
+
+/* Bima */
+const BIMA = {
+  x: 200, y: 0, facing: 1, walking: false, dest: null, resolve: null,
+  distAcc: 0, frameIdx: 0, mode: "idle", // idle | walk | custom
+  customFrame: null, alpha: 1, visible: true, bobY: 0, tilt: 0
+};
+function bimaFrames(){ return SPR.bimaWalk; }
+function walkTo(x){
+  return new Promise(res=>{
+    if (BIMA.resolve) { const r = BIMA.resolve; BIMA.resolve = null; r(); }
+    const { w } = world();
+    BIMA.dest = Math.max(60, Math.min(w - 60, x));
+    BIMA.resolve = res; BIMA.walking = true;
+    BIMA.facing = BIMA.dest >= BIMA.x ? 1 : -1;
+  });
+}
+function stopWalk(){ BIMA.walking = false; BIMA.dest = null; if (BIMA.resolve){ const r = BIMA.resolve; BIMA.resolve = null; r(); } }
+/* Gerakan jalan Bima meniru jalan kakek (Mama Gufron), sesuai permintaan
+   terakhir pengguna: SETIAP langkah langsung kembali SEJAJAR — kaki
+   mendarat rapat berdampingan di antara dua langkah — dan temponya
+   CEPAT, langkah-langkah kecil yang bergegas. Siklusnya 4 ketukan:
+   langkah kanan (frame 1) -> kaki sejajar (frame 0, pose berdiri) ->
+   langkah kiri (frame 4) -> kaki sejajar lagi (frame 0). Tangan tetap
+   mengayun berlawanan dengan kaki yang melangkah, seperti gerakan
+   kakek yang seimbang. Frame 0 juga pose diam (idle).
+   Kecepatan 330 satuan/dtk dan ganti frame tiap 30 satuan: satu langkah
+   hanya ~60 satuan dengan siklus penuh ~0,36 detik — kecil dan cepat. */
+const WALK_ORDER = [1, 0, 4, 0];
+/* Bob vertikal per nomor frame: badan sedikit turun saat kaki melangkah
+   menapak (1 & 4) dan terangkat saat kaki rapat sejajar (0). */
+const WALK_BOB = [-1, 2, 0, 0, 2, 0, 0];
+function updateBima(dt){
+  if (!BIMA.walking || BIMA.dest === null) { if (BIMA.mode === "walk") BIMA.mode = "idle"; return; }
+  const speed = 330; // satuan dunia / detik — cepat, langkah kakek yang bergegas
+  const dx = BIMA.dest - BIMA.x;
+  const step = Math.sign(dx) * speed * dt;
+  if (Math.abs(dx) <= Math.abs(step) || Math.abs(dx) < 4){
+    BIMA.x = BIMA.dest; BIMA.walking = false; BIMA.dest = null; BIMA.mode = "idle";
+    if (BIMA.resolve){ const r = BIMA.resolve; BIMA.resolve = null; r(); }
+    return;
+  }
+  BIMA.x += step; BIMA.mode = "walk";
+  BIMA.distAcc += Math.abs(step);
+  if (BIMA.distAcc > 30){ // langkah kecil & cepat: ganti frame tiap ~30 satuan
+    BIMA.distAcc = 0; BIMA.frameIdx = (BIMA.frameIdx + 1) % WALK_ORDER.length;
+    if (BIMA.frameIdx % 2 === 0) SFX.step(); // bunyi langkah di ketukan menapak (frame 1 & 4)
+  }
+}
+function drawBima(t){
+  const { h } = world(); const v = view();
+  let fr;
+  if (BIMA.mode === "custom" && BIMA.customFrame) fr = BIMA.customFrame;
+  else if (BIMA.mode === "walk") fr = SPR.bimaWalk[WALK_ORDER[BIMA.frameIdx]];
+  else fr = SPR.bimaWalk[0];
+  if (!fr) return;
+  const targetH = SCENES[G.scene].bimaH * h;
+  const sc = targetH / FH(fr), dw = FW(fr) * sc;
+  const bob = BIMA.mode === "walk" ? WALK_BOB[WALK_ORDER[BIMA.frameIdx]] : BIMA.bobY;
+  const sx = (BIMA.x - v.camX) * v.s, sy = (BIMA.y - v.camY) * v.s + bob * v.s;
+  ctx.save();
+  ctx.globalAlpha = BIMA.alpha;
+  ctx.translate(sx, sy); ctx.scale(BIMA.facing, 1);
+  if (BIMA.tilt) ctx.rotate(BIMA.tilt);
+  ctx.drawImage(fr, -dw / 2 * v.s, -targetH * v.s, dw * v.s, targetH * v.s);
+  ctx.restore();
+}
+
+/* ---------------- Partikel: asap rokok, percik, arwah ---------------- */
+let particles = [];
+function spawnSmoke(x, y){
+  particles.push({ kind: "smoke", x, y, vx: 6 + Math.random() * 6, vy: -34 - Math.random() * 14,
+    life: 0, max: 3.6 + Math.random() * 1.4, size: 5 + Math.random() * 5, seed: Math.random() * 10 });
+}
+function spawnSparkle(x, y, n, color){
+  for (let i = 0; i < (n || 10); i++)
+    particles.push({ kind: "spark", x: x + (Math.random() - .5) * 60, y: y + (Math.random() - .5) * 40,
+      vx: (Math.random() - .5) * 30, vy: -20 - Math.random() * 45, life: 0, max: 1 + Math.random(), size: 2 + Math.random() * 3, color: color || "#ffe9a8" });
+}
+function spawnOrb(x, y){
+  particles.push({ kind: "orb", x, y, vx: (Math.random() - .5) * 14, vy: -26 - Math.random() * 22,
+    life: 0, max: 5 + Math.random() * 3, size: 7 + Math.random() * 9, seed: Math.random() * 10 });
+}
+function updateParticles(dt){
+  particles = particles.filter(p => (p.life += dt) < p.max);
+  for (const p of particles){
+    if (p.kind === "smoke"){ p.x += (p.vx + Math.sin(p.life * 2.1 + p.seed) * 13) * dt; p.y += p.vy * dt; p.size += 7.5 * dt; }
+    else { p.x += p.vx * dt + (p.kind === "orb" ? Math.sin(p.life * 1.6 + p.seed) * 8 * dt : 0); p.y += p.vy * dt; }
+  }
+}
+function drawParticles(){
+  const v = view();
+  for (const p of particles){
+    const sx = (p.x - v.camX) * v.s, sy = (p.y - v.camY) * v.s;
+    const k = p.life / p.max;
+    if (p.kind === "smoke"){
+      ctx.save(); ctx.globalAlpha = 0.30 * (1 - k) * Math.min(1, k * 5);
+      ctx.fillStyle = "#cfd6e4"; ctx.beginPath(); ctx.arc(sx, sy, p.size * v.s, 0, 7); ctx.fill(); ctx.restore();
+    } else if (p.kind === "spark"){
+      ctx.save(); ctx.globalAlpha = 1 - k; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(sx, sy, p.size * v.s, 0, 7); ctx.fill(); ctx.restore();
+    } else if (p.kind === "orb"){
+      const r = p.size * v.s * (1 + Math.sin(p.life * 3 + p.seed) * .15);
+      const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 2.4);
+      gr.addColorStop(0, "rgba(255,244,200,.85)"); gr.addColorStop(.4, "rgba(190,220,255,.35)"); gr.addColorStop(1, "rgba(160,200,255,0)");
+      ctx.save(); ctx.globalAlpha = Math.min(1, k * 4) * (1 - Math.max(0, k - .7) / .3);
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, r * 2.4, 0, 7); ctx.fill(); ctx.restore();
+    }
+  }
+}
+
+/* ---------------- Dialog ---------------- */
+const dlgEl = document.getElementById("dialog"), dlgName = document.getElementById("dlgName"),
+      dlgText = document.getElementById("dlgText"), dlgNext = document.getElementById("dlgNext"),
+      dlgChoices = document.getElementById("dlgChoices");
+let dlgResolve = null;
+function say(who, text){
+  return new Promise(res=>{
+    dlgName.textContent = who; dlgText.textContent = text;
+    dlgChoices.style.display = "none"; dlgNext.style.display = "block";
+    dlgEl.style.display = "block"; dlgResolve = res;
+  });
+}
+function choose(who, text, options){
+  return new Promise(res=>{
+    dlgName.textContent = who; dlgText.textContent = text;
+    dlgNext.style.display = "none"; dlgChoices.innerHTML = ""; dlgChoices.style.display = "flex";
+    dlgEl.style.display = "block";
+    options.forEach((opt, i)=>{
+      const b = document.createElement("button"); b.type = "button"; b.textContent = opt;
+      b.addEventListener("click", (e)=>{ e.stopPropagation(); SFX.blip(); dlgEl.style.display = "none"; res(i); });
+      dlgChoices.appendChild(b);
+    });
+  });
+}
+function advanceDialog(){
+  if (dlgResolve){ const r = dlgResolve; dlgResolve = null; dlgEl.style.display = "none"; SFX.blip(); r(); return true; }
+  return false;
+}
+dlgEl.addEventListener("click", ()=> advanceDialog());
+/* Varian kotak dialog ramping (dialog Nenek Gayung): kotak tampil
+   di tengah dengan ruang kosong di kiri-kanan, seperti contoh pengguna,
+   supaya tubuh Nenek Gayung & Bima tidak tertutup tulisan. */
+function dlgNarrow(on){ dlgEl.classList.toggle("narrow", !!on); }
+
+/* ---------------- Panel intro scene: penjelasan hantu ----------------
+   Tiap scene dibuka, sebelum dialog Mama Gufron, muncul panel ini:
+   hantu apa yang ada di tempat itu dan kejahatan apa yang suka ia
+   lakukan ke penduduk. Klik panel untuk lanjut. */
+const SCENE_CARDS = [
+  { title: "Kuntilanak Merah — Laras",
+    text: "Di pohon waru raksasa ini bergentayangan Kuntilanak Merah: arwah Laras, gadis desa yang hilang tujuh malam lalu. Tawa melengkingnya terdengar tengah malam, dan siapa pun yang berani lewat di bawah pohon ini akan dibuntuti sampai ke pintu rumah — sejak ia bergentayangan, tak ada penduduk yang berani keluar setelah gelap." },
+  { title: "Genderuwo Hitam",
+    text: "Rumah tua ini dihuni Genderuwo Hitam, makhluk raksasa berbulu hitam legam. Ia suka mengetuk-ngetuk dinding rumah penduduk di tengah malam dan menirukan suara anggota keluarga; siapa yang menjawab panggilannya akan disesatkan berputar-putar sampai pagi, tak menemukan jalan pulang." },
+  { title: "Sundel Bolong",
+    text: "Di sumur tua ini menunggu Sundel Bolong, perempuan bergaun putih dengan lubang menganga di punggungnya. Ia menangis meminta tolong di tepi sumur; orang yang menolongnya tanpa tahu asal-usulnya bisa ditarik jatuh ke dalam sumur dan tak pernah kembali." },
+  { title: "Nenek Gayung",
+    text: "Di hutan bambu ini berkeliaran Nenek Gayung, nenek tua pembawa gayung dan tikar pandan yang memanggil-manggil dengan suara serak: “Nak… Nak…” Siapa pun yang MENJAWAB panggilannya akan didatangi ke rumahnya malam itu juga — dimandikan seperti jenazah, lalu mati sebelum fajar." },
+  { title: "Makam Beringin",
+    text: "Makam Beringin adalah tempat berkumpulnya semua arwah desa ini. Di bawah beringin raksasa inilah Laras, Genderuwo, Sundel Bolong, dan Nenek Gayung bermuara. Bila lentera dinyalakan di nisan besar di tengah makam, semua arwah bisa dipulangkan dengan damai." }
+];
+const scEl = document.getElementById("sceneCard"), scTitle = document.getElementById("scTitle"),
+      scText = document.getElementById("scText");
+let scResolve = null;
+function showSceneCard(n){
+  return new Promise(res=>{
+    const c = SCENE_CARDS[n]; if (!c){ res(); return; }
+    scTitle.textContent = c.title; scText.textContent = c.text;
+    scEl.style.display = "block"; scResolve = res;
+  });
+}
+scEl.addEventListener("click", ()=>{
+  if (scResolve){ const r = scResolve; scResolve = null; scEl.style.display = "none"; SFX.blip(); r(); }
+});
+
+/* ---------------- Inventaris ---------------- */
+const invSlotsEl = document.getElementById("invSlots"), hintBar = document.getElementById("hintBar");
+const HINT_DEFAULT = "Klik tanah untuk berjalan • Klik benda atau tokoh untuk memeriksa • Pilih benda di tas, lalu klik sasarannya untuk memakai.";
+function hasItem(id){ return G.inventory.includes(id); }
+function renderInv(){
+  invSlotsEl.innerHTML = "";
+  for (const id of G.inventory){
+    const slot = document.createElement("button");
+    slot.type = "button";
+    slot.className = "slot" + (G.selected === id ? " sel" : "");
+    slot.title = ITEM_DEFS[id].name;
+    slot.setAttribute("aria-label", ITEM_DEFS[id].name);
+    const img = document.createElement("img"); img.alt = "";
+    const icon = ITEM_ICON[id];
+    img.src = icon.src || icon.toDataURL(); // Image berkas -> URL-nya; canvas cadangan -> data URL (kanvas lokal, tidak tainted)
+    const span = document.createElement("span"); span.textContent = ITEM_DEFS[id].name;
+    slot.appendChild(img); slot.appendChild(span);
+    slot.addEventListener("click", ()=>{
+      if (G.busy) return;
+      G.selected = G.selected === id ? null : id;
+      hintBar.innerHTML = G.selected
+        ? "Terpilih: <b>" + ITEM_DEFS[id].name + "</b> — sekarang klik benda atau tokoh yang mau dikenai benda ini."
+        : HINT_DEFAULT;
+      renderInv(); SFX.blip();
+    });
+    invSlotsEl.appendChild(slot);
+  }
+}
+function giveItem(id){
+  if (!hasItem(id)){ G.inventory.push(id); renderInv(); }
+  SFX.pickup();
+}
+function clearSelection(){ G.selected = null; hintBar.textContent = HINT_DEFAULT; renderInv(); }
+
+/* ---------------- Fade & ganti scene ---------------- */
+const fadeEl = document.getElementById("fade");
+function setFade(v){ G.fade = v; fadeEl.style.opacity = v; }
+function fadeTo(v){ return new Promise(res=>{ setFade(v); setTimeout(res, 720); }); }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function gotoScene(n){
+  await fadeTo(1);
+  try {
+    G.scene = n; G.flags = {}; particles = [];
+    stopWalk(); clearSelection();
+    setupScene(n);
+  } catch(e){ console.error("Gagal menyiapkan scene:", e); }
+  await fadeTo(0); // fade SELALU dibuka lagi: layar tidak boleh tertinggal hitam
+  await sceneIntro(n);
+}
+
+/* ============================================================
+   AKTOR SCENE & HOTSPOT
+   ============================================================ */
+let ACT = {};       // aktor non-Bima scene aktif
+let HOTSPOTS = [];  // {id,name,x,y,w,h,standX,cursor,action(itemId)}
+let PROPS = [];     // benda di tanah yang bisa diambil {id,x,y,hFrac,taken}
+let smokeTimer = 0, nenekCallTimer = 0, gendDir = 1;
+
+function groundY(){ const { h } = world(); return SCENES[G.scene].ground * h; }
+
+function setupScene(n){
+  const { w } = world(); const gy = groundY();
+  ACT = {}; PROPS = []; HOTSPOTS = [];
+  BIMA.x = w * 0.06; BIMA.y = gy; BIMA.facing = 1; BIMA.mode = "idle"; BIMA.alpha = 1; BIMA.bobY = 0;
+  // Mama Gufron selalu hadir sebagai pemandu
+  ACT.gufron = makeActor(SPR.gufron, w * 0.06 - 130, gy, 0.315);
+  ACT.gufron.frame = 0;
+  HOTSPOTS.push({ id: "gufron", name: "Mama Gufron (petunjuk)", x: 0, y: 0, w: 0, h: 0, dyn: ()=>ACT.gufron, standOff: -120,
+    action: async ()=>{ await gufronHint(); } });
+
+  if (n === 0){
+    ACT.kunti = makeActor(SPR.kunti, w * 0.50, gy - 0.30 * world().h, 0.37); // melayang di depan batang waru raksasa
+    if (!hasItem("paku"))    PROPS.push({ id: "paku",   x: w * 0.44, y: gy, hFrac: 0.055 });
+    if (!hasItem("palu"))    PROPS.push({ id: "palu",   x: w * 0.82, y: gy, hFrac: 0.06 });
+    HOTSPOTS.push(
+      { id: "kunti", name: "Kuntilanak", dyn: ()=>ACT.kunti, standOff: -190, action: kuntiAction },
+      { id: "pohon", name: "Pohon Waru Tua", x: w * 0.24, y: world().h * 0.03, w: w * 0.56, h: world().h * 0.66, standX: w * 0.38,
+        action: async ()=>{ await say("Bima", "Pohon waru raksasa. Akarnya seperti cakar, dan dari dahannya tergantung lumut basah. Dingin sekali di sini."); } },
+      { id: "gapura", name: "Gapura Desa", x: w * 0.815, y: world().h * 0.50, w: w * 0.175, h: world().h * 0.22, standX: w * 0.79,
+        action: async ()=>{ await say("Bima", "Gapura bata tua di pintu masuk desa. Kata Mama Gufron, Laras dulu sering bermain di dekat pohon waru ini."); } }
+    );
+  }
+  if (n === 1){
+    ACT.gend = makeActor(SPR.gend, w * 0.35, gy, 0.42); gendDir = 1;
+    if (!hasItem("pemukul")) PROPS.push({ id: "pemukul", x: w * 0.665, y: gy - world().h * 0.345, hFrac: 0.095, onTable: true });
+    HOTSPOTS.push(
+      { id: "gend", name: "Genderuwo Hitam", dyn: ()=>ACT.gend, standOff: -230, action: gendAction },
+      { id: "kentongan", name: "Kentongan Kayu", x: w * 0.60, y: world().h * 0.10, w: w * 0.085, h: world().h * 0.42, standX: w * 0.575, action: kentonganAction },
+      { id: "meja", name: "Meja Kayu Tua", x: w * 0.595, y: world().h * 0.52, w: w * 0.165, h: world().h * 0.16, standX: w * 0.565,
+        action: async ()=>{ await say("Bima", "Meja kayu jati yang sudah lapuk. Di atasnya ada bekas lilin dan lingkaran gelas teh yang entah sudah berapa puluh tahun."); } },
+      { id: "jendela", name: "Serambi Terbuka", x: w * 0.79, y: world().h * 0.06, w: w * 0.185, h: world().h * 0.62, standX: w * 0.755,
+        action: async ()=>{ await say("Bima", "Cahaya bulan masuk dari serambi terbuka ini. Di luar gelap sekali — untung aku bawa senter di tas."); } }
+    );
+  }
+  if (n === 2){
+    ACT.sundel = makeActor(SPR.sundel, w * 0.685, gy, 0.30); ACT.sundel.frame = 0;
+    if (!hasItem("timba")) PROPS.push({ id: "timba", x: w * 0.635, y: gy, hFrac: 0.10 });
+    if (!hasItem("tali"))  PROPS.push({ id: "tali",  x: w * 0.452, y: world().h * 0.685, hFrac: 0.05, painted: true });
+    HOTSPOTS.push(
+      { id: "sundel", name: "Sundel Bolong", dyn: ()=>ACT.sundel, standOff: -170, action: sundelAction },
+      { id: "sumur", name: "Sumur Tua", x: w * 0.465, y: world().h * 0.33, w: w * 0.125, h: world().h * 0.36, standX: w * 0.44, action: sumurAction },
+      { id: "kamboja", name: "Rumpun Bambu", x: w * 0.66, y: world().h * 0.02, w: w * 0.20, h: world().h * 0.55, standX: w * 0.70,
+        action: async ()=>{ await say("Bima", "Rumpun bambu tinggi di sisi kanan sumur. Daunnya bergesekan tertiup angin, seperti ada yang berbisik-bisik."); } }
+    );
+  }
+  if (n === 3){
+    ACT.nenek = makeActor(SPR.nenek, w * 0.84, gy, 0.26); ACT.nenek.frame = 0; // kanan jauh: tetap terlihat utuh di samping kotak dialog
+    ACT.nenek.state = "siram"; ACT.nenek.timer = 0;
+    HOTSPOTS.push(
+      { id: "nenek", name: "Nenek Gayung", dyn: ()=>ACT.nenek, standOff: -180, action: nenekAction },
+      { id: "rimbun", name: "Rimbun Bambu Roboh", x: w * 0.0, y: world().h * 0.05, w: w * 0.21, h: world().h * 0.72, standX: w * 0.25, action: rimbunAction },
+      { id: "sungai", name: "Aliran Sungai Kecil", x: w * 0.40, y: world().h * 0.50, w: w * 0.25, h: world().h * 0.32, standX: w * 0.37,
+        action: async ()=>{ await say("Bima", "Airnya jernih dan dingin. Di sinilah Nenek Gayung menyiram air setiap malam, entah untuk siapa."); } }
+    );
+  }
+  if (n === 4){
+    if (!hasItem("lentera")) PROPS.push({ id: "lentera", x: w * 0.175, y: gy, hFrac: 0.11 });
+    HOTSPOTS.push(
+      { id: "nisan", name: "Nisan Besar", x: w * 0.375, y: world().h * 0.58, w: w * 0.26, h: world().h * 0.22, standX: w * 0.35, action: nisanAction },
+      { id: "beringin", name: "Pohon Beringin", x: w * 0.14, y: 0, w: w * 0.72, h: world().h * 0.38, standX: w * 0.30,
+        action: async ()=>{ await say("Bima", "Akar gantung beringin bergerak pelan tertiup angin, seperti tirai raksasa. Semua arwah berkumpul di bawah pohon ini."); } },
+      { id: "makamkecil", name: "Makam-makam Kecil", x: w * 0.64, y: world().h * 0.60, w: w * 0.33, h: world().h * 0.28, standX: w * 0.72,
+        action: async ()=>{ await say("Bima", "Barisan nisan kecil. Kalau lentera dinyalakan di nisan besar, arwah-arwah penghuni makam ini bisa pulang semuanya."); } }
+    );
+  }
+}
+
+/* ---------- Petunjuk Mama Gufron per scene ---------- */
+async function gufronHint(){
+  const F = G.flags;
+  if (G.scene === 0){
+    if (F.done) { await say("Mama Gufron", "Laras sudah pulang, Nak. Ayo lanjut."); return; }
+    await say("Mama Gufron", "Dengar, Bima. Kuntilanak itu dulunya Laras. Paku besi ditancapkan dengan palu ke kepalanya akan membebaskannya.");
+    await say("Mama Gufron", "Dia melayang tinggi, jadi kau harus MELOMPAT untuk menjangkau kepalanya. Carilah: paku besi di dekat akar waru, dan palu di dekat gapura desa.");
+    if (!hasItem("paku")) await say("Mama Gufron", "Paku besinya belum kau ambil. Lihat kilau kecil di tanah dekat akar pohon waru.");
+    else if (!hasItem("palu")) await say("Mama Gufron", "Palunya ada di tanah dekat gapura desa, di sebelah kanan.");
+    else await say("Mama Gufron", "Lengkap sudah. Sekarang hadapi Kuntilanak itu — lompat yang tinggi, lalu paku kepalanya. Berani, ya.");
+  }
+  else if (G.scene === 1){
+    if (F.done) { await say("Mama Gufron", "Rumah ini sudah bersih. Lanjut, Nak."); return; }
+    await say("Mama Gufron", "Genderuwo hitam itu badannya besar, tapi telinganya lemah. Bunyi kentongan yang dipukul keras-keras akan membuat kepalanya pening.");
+    if (!hasItem("pemukul")) await say("Mama Gufron", "Ambil pemukul kayu di atas meja dulu — mejanya di sisi kanan ruangan, di bawah kentongan. Lalu pukul kentongan kayu lonjong yang tergantung di balok tengah ruangan.");
+    else await say("Mama Gufron", "Pemukul sudah di tanganmu. Pilih pemukul itu dari tas, lalu klik kentongannya. Pukul yang keras!");
+  }
+  else if (G.scene === 2){
+    if (F.done) { await say("Mama Gufron", "Dia sudah tenang. Ayo, masih ada hutan bambu."); return; }
+    await say("Mama Gufron", "Perempuan itu Sundel Bolong. Dulu sisir cendananya jatuh ke sumur ini, dan sejak itu ia menunggu di sini setiap malam.");
+    if (!hasItem("timba")) await say("Mama Gufron", "Ambil timba di sisi kanan sumur dan gulungan tali di sisi kirinya. Ikat timba dengan tali, turunkan ke sumur.");
+    else if (!hasItem("tali")) await say("Mama Gufron", "Tinggal talinya. Ada gulungan tali tergeletak di tanah sebelah kiri sumur.");
+    else if (!hasItem("sisir")) await say("Mama Gufron", "Klik sumurnya untuk menurunkan timba. Sisir cendana itu pasti tersangkut di dasar sumur.");
+    else await say("Mama Gufron", "Sisirnya sudah kau dapat. Pilih sisir dari tas, lalu klik Sundel Bolong itu. Kembalikan dengan sopan.");
+  }
+  else if (G.scene === 3){
+    if (F.done) { await say("Mama Gufron", "Nenek itu sudah pulang dengan damai. Tinggal makam terakhir."); return; }
+    await say("Mama Gufron", "Ingat pesanku, Bima: Nenek Gayung akan memanggilmu, tapi JANGAN dijawab dulu. Kalau kau menjawab sebelum mengembalikan miliknya, suaramu bisa hilang ditelan hutan.");
+    if (!hasItem("gayung")) await say("Mama Gufron", "Gayung kayunya yang hilang tersangkut di rimbun bambu, sebelah kiri hutan ini. Cari di sana, baru temui Nenek.");
+    else await say("Mama Gufron", "Gayungnya sudah kau temukan. Pilih gayung dari tas, lalu klik Nenek Gayung. Serahkan dengan dua tangan, Nak.");
+  }
+  else {
+    if (F.done) { await say("Mama Gufron", "Selesai, Bima. Desa bisa tidur nyenyak."); return; }
+    await say("Mama Gufron", "Ini tempat terakhir, Bima. Ambil lentera yang tergeletak di dekat makam kecil sebelah kiri.");
+    if (hasItem("lentera")) await say("Mama Gufron", "Lalu pilih lenteranya dan klik nisan besar di tengah. Nyalakan dengan korek apimu. Cahayanya akan memanggil semua arwah pulang.");
+    else await say("Mama Gufron", "Setelah lentera di tangan, gantungkan di nisan besar dan nyalakan dengan korek api dari tasmu.");
+  }
+}
+
+/* ============================================================
+   SEKUENS PERTAMA — Kuntilanak -> Laras
+   ============================================================ */
+async function kuntiAction(item){
+  if (G.flags.done) { await say("Bima", "Laras sudah pulang. Pohon waru ini sekarang hanya pohon tua biasa."); return; }
+  const siap = hasItem("paku") && hasItem("palu");
+  if (!siap){
+    SFX.whisper();
+    await say("Kuntilanak", "Hihihi… anak kecil… bermainlah denganku… selamanya…");
+    await say("Bima", "Dia melayang tinggi sekali. Aku harus melompat untuk menjangkau kepalanya — tapi aku perlu paku besi dan palu dulu.");
+    await say("Mama Gufron", "Kau perlu paku besi dan palu, Bima. Tanyakan padaku kalau kau lupa mencarinya di mana.");
+    return;
+  }
+  G.flags.done = true;
+  const { w, h } = world(); const gy = groundY();
+  const kunti = ACT.kunti;
+  await say("Bima", "Laras… aku datang membebaskanmu. Maafkan aku, ini akan sedikit sakit.");
+  // Bima berjalan ke bawah hantu, bersiap melompat (TANPA tangga)
+  await walkTo(kunti.x - h * 0.06);
+  BIMA.facing = 1;
+  await say("Bima", "Dia melayang tinggi… aku akan MELOMPAT dan memaku kepalanya dari udara. Satu… dua… tiga!");
+  const baseY = gy, peakY = kunti.y - h * 0.08; // puncak lompatan: kepala Bima sejajar kepala hantu
+  BIMA.mode = "custom";
+  BIMA.customFrame = SPR.bimaWalk[0]; BIMA.bobY = 12; await wait(240); // jongkok mengambil ancang-ancang
+  BIMA.bobY = 0;
+  BIMA.customFrame = SPR.bimaJump[0]; // pose loncat: tangan terangkat, kaki tertekuk
+  const jSteps = 13;
+  for (let i = 1; i <= jSteps; i++){ // naik cepat lalu melambat di puncak (parabola)
+    const k = i / jSteps;
+    BIMA.y = baseY - (baseY - peakY) * (1 - (1 - k) * (1 - k));
+    await wait(34);
+  }
+  BIMA.y = peakY;
+  // Di puncak lompatan: memaku kepala hantu 3x (pose angkat palu -> ayun)
+  for (let hit = 0; hit < 3; hit++){
+    BIMA.customFrame = SPR.bimaAct[2]; BIMA.y = peakY + Math.sin(hit * 2.1) * 4; await wait(300);
+    BIMA.customFrame = SPR.bimaAct[3]; SFX.tok();
+    spawnSparkle(kunti.x, kunti.y - kunti.hFrac * h * 0.92, 8, "#fff3b0");
+    await wait(190);
+    if (hit < 2){ BIMA.customFrame = SPR.bimaAct[2]; await wait(110); }
+  }
+  await say("Suara", "TOK! TOK! TOK!");
+  // Jatuh kembali ke tanah
+  BIMA.customFrame = SPR.bimaJump[0];
+  for (let i = 1; i <= 9; i++){
+    const k = i / 9;
+    BIMA.y = peakY + (baseY - peakY) * k * k;
+    await wait(30);
+  }
+  BIMA.y = baseY; BIMA.bobY = 10; await wait(160); BIMA.bobY = 0; // mendarat dengan lutut menekuk
+  // Berubah wujud: Kuntilanak memudar, Laras muncul
+  SFX.sparkle();
+  for (let a = 1; a >= 0; a -= 0.1){ kunti.alpha = a; await wait(40); }
+  kunti.visible = false;
+  ACT.laras = makeActor(SPR.laras, kunti.x, kunti.y, 0.30); ACT.laras.frame = 0; ACT.laras.alpha = 0;
+  for (let a = 0; a <= 1; a += 0.1){ ACT.laras.alpha = a; await wait(40); }
+  // Laras turun perlahan ke tanah
+  const ly = ACT.laras;
+  while (ly.y < gy){ ly.y = Math.min(gy, ly.y + 3.2); await wait(16); }
+  BIMA.mode = "idle"; BIMA.facing = 1;
+  await say("Laras", "Paku itu… terlepas sudah belenggu yang menahanku di pohon ini. Terima kasih, anak pemberani.");
+  await say("Bima", "Pulanglah, Laras. Desa sudah merindukanmu dalam doa.");
+  // Laras berjalan pergi sambil memudar
+  ly.frame = 1; let fd = 0;
+  const larasWalk = setInterval(()=>{ fd++; ly.frame = 1 + (fd % 3); ly.x += 3.4; ly.alpha = Math.max(0, 1 - fd / 55); if (fd > 55){ clearInterval(larasWalk); ly.visible = false; } }, 95);
+  await wait(1600);
+  await say("Mama Gufron", "Satu arwah pulang dengan tenang. Tapi malam masih panjang, Bima. Ada rumah tua di ujung desa…");
+  await gotoScene(1);
+}
+
+/* ============================================================
+   SEKUENS KEDUA — Genderuwo & kentongan
+   ============================================================ */
+async function gendAction(){
+  if (G.flags.done){ await say("Bima", "Genderuwo-nya sudah lari. Rumah ini sepi sekarang."); return; }
+  SFX.roar();
+  await say("Genderuwo", "GRRRAAAH! Anak manusia berani masuk rumahku!");
+  await say("Bima", "Besar sekali… Tapi aku tidak boleh lari. Mama Gufron bilang telinganya lemah terhadap bunyi kentongan.");
+}
+async function kentonganAction(item){
+  if (G.flags.done){ await say("Bima", "Kentongannya diam. Genderuwo sudah pergi jauh."); return; }
+  if (!hasItem("pemukul")){
+    SFX.weakKnock();
+    await say("Bima", "Tuk… tuk… Bunyinya pelan sekali dipukul pakai tangan. Genderuwo cuma mendengus.");
+    await say("Mama Gufron", "Kurang keras, Bima! Ambil pemukul kayu di atas meja, lalu pukul kentongan itu sekuat tenaga.");
+    return;
+  }
+  if (item !== "pemukul"){
+    await say("Bima", "Pilih dulu benda di tas, lalu klik sasarannya");
+    return;
+  }
+  G.flags.done = true;
+  const gend = ACT.gend; gend.patrol = false;
+  await say("Bima", "Rasakan bunyi kentongan ini!");
+  // TANPA gerakan memukul: sesuai permintaan, animasi Bima memukul kentongan
+  // DIHILANGKAN — Bima tetap diam dalam pose berdiri biasa. Teka-teki
+  // kentongannya tetap berjalan: pemukul kayu dipakai pada kentongan lonjong
+  // di dinding, dan yang terdengar hanya bunyi kentongannya bertalu-talu.
+  for (let i = 0; i < 5; i++){ SFX.tong(0); await wait(360); }
+  await say("Genderuwo", "ARGH! Kepalaku! Berhenti! BERHENTI!");
+  // Genderuwo menutup telinga (bergoyang kesakitan) lalu lari keluar
+  SFX.roar();
+  for (let i = 0; i < 14; i++){ gend.x += (i % 2 === 0 ? -7 : 7); await wait(55); }
+  gend.flip = false; let fd = 0;
+  await say("Genderuwo", "Aku pergi! Rumah ini untukmu, anak berisik!");
+  const run = setInterval(()=>{
+    fd++; gend.frame = fd % 4; gend.x += 11; // lari: frame berganti cepat seiring langkah
+    if (gend.x > world().w + 200){ clearInterval(run); gend.visible = false; }
+  }, 60);
+  await wait(1500);
+  await say("Mama Gufron", "Hah! Dia lari terbirit-birit ke kegelapan. Rumah tua ini bersih, Bima. Selanjutnya… sumur tua di belakang desa.");
+  await gotoScene(2);
+}
+
+/* ============================================================
+   SEKUENS KETIGA — Sundel Bolong & sisir cendana
+   ============================================================ */
+async function sumurAction(){
+  if (hasItem("sisir")){ await say("Bima", "Sumurnya dalam dan gelap. Sisir cendananya sudah kuambil dari dasar sumur."); return; }
+  if (!hasItem("timba") || !hasItem("tali")){
+    await say("Bima", "Sumur ini dalam sekali, tali timbanya sudah putus. Aku perlu timba dan tali untuk mengambil sesuatu dari dasarnya.");
+    if (!hasItem("timba")) await say("Mama Gufron", "Timbanya ada di dekat sumur, Nak. Ambil dulu.");
+    if (!hasItem("tali")) await say("Mama Gufron", "Gulungan tali tergeletak di tanah sebelah kiri sumur.");
+    return;
+  }
+  const { w, h } = world(); const gy = groundY();
+  await say("Bima", "Ikat timba dengan tali… lalu turunkan pelan-pelan ke dalam sumur.");
+  // Timba turun ke mulut sumur, ciprat, naik membawa sisir
+  const prop = { id: "timba", x: w * 0.525, y: h * 0.52, hFrac: 0.10, temp: true };
+  PROPS.push(prop);
+  for (let y = prop.y; y < h * 0.63; y += 5){ prop.y = y; await wait(16); }
+  SFX.splash(); await wait(650);
+  for (let y = prop.y; y > h * 0.52; y -= 5){ prop.y = y; await wait(16); }
+  PROPS = PROPS.filter(p => p !== prop);
+  SFX.sparkle(); giveItem("sisir");
+  await say("Bima", "Ada yang tersangkut di timba… Sisir cendana! Ukirannya indah sekali. Ini pasti milik perempuan itu.");
+  await say("Mama Gufron", "Betul, Nak. Sekarang kembalikan. Pilih sisirnya dari tas, lalu hampiri dia.");
+}
+async function sundelAction(item){
+  const sd = ACT.sundel;
+  if (G.flags.done){ await say("Bima", "Dia sudah pulang dengan senyum. Sumur ini sekarang hanya sumur biasa."); return; }
+  if (item !== "sisir" && !G.flags.combReady){
+    SFX.whisper();
+    await say("Sundel Bolong", "Sisirku… sisir cendanaku… di mana sisirku…");
+    await say("Bima", "Punggungnya… ada lubang besar di punggungnya. Ia terus mencari sisirnya yang hilang di sumur ini.");
+    if (hasItem("sisir")) await say("Mama Gufron", "Sisirnya sudah di tasmu, Bima. Pilih sisir itu, lalu klik dia untuk mengembalikannya.");
+    return;
+  }
+  if (item !== "sisir"){ await say("Bima", "Bukan itu yang dia cari. Dia mencari sisir cendananya."); return; }
+  G.flags.done = true;
+  const { h } = world(); const gy = groundY();
+  await say("Bima", "Permisi… ini sisirmu, bukan? Jatuh ke dalam sumur. Aku mengambilnya untukmu.");
+  sd.frame = 1; SFX.sparkle(); // berbalik, terkejut
+  await wait(700);
+  await say("Sundel Bolong", "Sisirku…! Sisir cendana pemberian ibuku… Kau menemukannya…");
+  // Menyisir rambut: pose berbalik dengan gerakan halus berulang
+  for (let i = 0; i < 3; i++){ sd.frame = 1; sd.bob = -3; await wait(300); sd.bob = 2; await wait(300); }
+  sd.bob = 0;
+  sd.frame = 2; // wajah damai, lubang tertutup cahaya
+  spawnSparkle(sd.x, sd.y - sd.hFrac * h * 0.6, 16);
+  SFX.chime();
+  await say("Sundel Bolong", "Lubang di punggungku… hangat. Seperti ditutup cahaya. Terima kasih, anak baik. Aku pulang sekarang.");
+  // Naik memudar ke langit
+  let fd = 0;
+  const rise = setInterval(()=>{ fd++; sd.y -= 2.6; sd.alpha = Math.max(0, 1 - fd / 60); spawnOrb(sd.x + (Math.random() - .5) * 50, sd.y - 40); if (fd > 60){ clearInterval(rise); sd.visible = false; } }, 50);
+  await wait(1900);
+  await say("Mama Gufron", "Satu lagi pulang. Hmm… dari hutan bambu itu, aku mendengar suara gayung. Kau tahu siapa, Bima.");
+  await gotoScene(3);
+}
+
+/* ============================================================
+   SEKUENS KEEMPAT — Nenek Gayung
+   ============================================================ */
+async function rimbunAction(){
+  if (hasItem("gayung")){ await say("Bima", "Rimbun bambu. Gayung kayunya sudah kuambil dari sela-selanya."); return; }
+  SFX.rustle();
+  await say("Bima", "Rumpun bambunya rapat dan gelap. Ada sesuatu yang tersangkut di selanya…");
+  SFX.rustle(); await wait(500);
+  giveItem("gayung");
+  await say("Bima", "Gayung kayu tua! Batoknya retak sedikit, tapi gagangnya masih kuat. Ini pasti gayung Nenek Gayung yang hilang.");
+  await say("Mama Gufron", "Bagus. Sekarang kembalikan padanya — pilih gayung dari tas, lalu klik Nenek itu. Dan ingat: serahkan dengan sopan.");
+}
+async function nenekAction(item){
+  const nk = ACT.nenek;
+  if (G.flags.done){ await say("Bima", "Nenek Gayung sudah pulang dengan damai. Hutan bambu ini sunyi sekarang."); return; }
+  if (item === "gayung" || (hasItem("gayung") && G.flags.silentKept)){
+    await nenekGiveSequence(); return;
+  }
+  if (item && item !== "gayung"){ await say("Bima", "Bukan itu yang Nenek cari. Dia kehilangan gayung kayunya."); return; }
+  // Nenek memanggil — Bima TIDAK boleh menjawab dulu.
+  // Tata letak seperti contoh pengguna: Bima mundur menjaga jarak di kiri,
+  // Nenek tetap di kanan jauh, dan kotak dialog tampil ramping di tengah —
+  // tidak ada tokoh yang tertutup tulisan.
+  SFX.whisper();
+  dlgNarrow(true);
+  await walkTo(world().w * 0.24);
+  BIMA.facing = 1;
+  const pilihan = await choose("Nenek Gayung", "Nak… Nak… jawablah Nenek… Nenek sendirian di hutan ini…", ["Jawab: “Iya, Nek?”", "Diam saja"]);
+  if (pilihan === 0){
+    await say("Bima", "Iya, Nek? Ada apa—");
+    await say("Mama Gufron", "Bima! Tutup mulutmu! Jangan dijawab dulu — suaramu bisa ditarik masuk ke rimbun bambu dan tidak kembali.");
+    await say("Bima", "A-ampun, Ma… Aku hampir saja menjawabnya.");
+    await say("Mama Gufron", "Temukan dulu gayung kayunya yang hilang di rimbun bambu, sebelah kiri hutan. Setelah itu baru temui dia.");
+    G.flags.answeredOnce = true;
+  } else {
+    G.flags.silentKept = true;
+    await say("Bima", "(Aku diam. Kata Mama Gufron, jangan menjawab dulu. Aku harus menemukan gayung kayunya yang hilang di rimbun bambu.)");
+    if (!hasItem("gayung")) await say("Mama Gufron", "Bagus, kau diam. Sekarang cari gayungnya di rimbun bambu, sebelah kiri hutan ini.");
+    else await say("Mama Gufron", "Gayungnya sudah di tanganmu. Pilih gayung dari tas, lalu klik Nenek untuk mengembalikannya.");
+  }
+  dlgNarrow(false);
+}
+async function nenekGiveSequence(){
+  G.flags.done = true;
+  const nk = ACT.nenek; nk.state = "berhenti";
+  await say("Bima", "Nek… ini gayung Nek yang hilang, bukan? Kutemukan tersangkut di rimbun bambu.");
+  nk.frame = 0; await wait(600); // berhenti menyiram
+  nk.frame = 3; // menunduk menerima dengan dua tangan
+  SFX.sparkle();
+  await say("Nenek Gayung", "Gayungku… gayung kayu kesayanganku… Sudah bertahun-tahun Nenek mencarinya…");
+  await wait(600);
+  await say("Nenek Gayung", "Terima kasih, Nak. Kau anak yang baik. Nenek pamit… Nenek pulang dengan tenang sekarang.");
+  await say("Bima", "Selamat jalan, Nek. Semoga tenang di sana.");
+  // Memudar pergi dengan tenang sambil berjalan membungkuk pelan
+  nk.frame = 2; nk.flip = true; let fd = 0;
+  const fadeWalk = setInterval(()=>{
+    fd++; nk.x -= 1.6; nk.alpha = Math.max(0, 1 - fd / 90);
+    if (fd % 10 === 0) spawnOrb(nk.x, nk.y - 60);
+    if (fd > 90){ clearInterval(fadeWalk); nk.visible = false; }
+  }, 50);
+  await wait(2600);
+  await say("Mama Gufron", "Dia pulang dengan damai, tanpa perlu ditakuti. Tinggal satu tempat terakhir, Bima: Makam Beringin.");
+  await gotoScene(4);
+}
+
+/* ============================================================
+   SEKUENS KELIMA — Finale Makam Beringin
+   ============================================================ */
+async function nisanAction(item){
+  if (G.flags.done){ await say("Bima", "Lenteranya menyala terang. Semua arwah sudah pulang."); return; }
+  if (!hasItem("lentera")){
+    await say("Bima", "Nisan besar dari batu andesit. Di sisinya ada gantungan besi untuk lentera — tapi lenteranya tidak ada.");
+    await say("Mama Gufron", "Lenteranya tergeletak di dekat makam kecil, sebelah kiri. Ambil dulu, Nak.");
+    return;
+  }
+  if (item !== "lentera"){
+    if (item){ await say("Bima", "Bukan itu. Nisan ini menunggu lentera dinyalakan di sisinya."); return; }
+    await say("Bima", "Pilih dulu benda di tas, lalu klik sasarannya");
+    return;
+  }
+  G.flags.done = true;
+  const { w, h } = world(); const gy = groundY();
+  await say("Bima", "Kugantungkan lentera di sisi nisan besar… lalu kunyalakan dengan korek api.");
+  BIMA.mode = "custom"; BIMA.customFrame = SPR.bimaAct[2]; await wait(500); BIMA.mode = "idle";
+  SFX.tok(); await wait(300);
+  G.flags.lanternLit = true; SFX.chime();
+  await say("Mama Gufron", "Lihat, Bima… cahayanya memanggil mereka pulang.");
+  // Arwah-arwah muncul dan naik pulang
+  const spirits = [];
+  const defs = [ [SPR.laras[0], 0.20], [SPR.sundel[2], 0.29], [SPR.nenek[0], 0.57], [SPR.gend[0], 0.46], [SPR.kunti[1], 0.78] ]; // posisi direnggangkan agar arwah tidak saling menutupi: Sundel Bolong digeser menjauhi Bima yang berdiri di dekat nisan, Nenek Gayung di 0.57, Kuntilanak memakai frame 1 (menghadap depan, lebih sempit dari frame 0) di 0.78; Genderuwo (0.46) digambar setelah Nenek Gayung agar tidak tertutup siapa pun
+  for (const [fr, fx] of defs){
+    const a = makeActor([fr], w * fx, gy, 0.34); a.alpha = 0; spirits.push(a); ACT["spirit" + spirits.length] = a;
+  }
+  for (let a = 0; a <= 1; a += 0.08){ spirits.forEach(s => s.alpha = a * 0.85); await wait(40); }
+  await say("Laras", "Terima kasih, Bima…");
+  await say("Sundel Bolong", "Kami pulang…");
+  await say("Nenek Gayung", "Selamat tinggal, Nak…");
+  let fd = 0;
+  const rise = setInterval(()=>{
+    fd++;
+    spirits.forEach((s, i)=>{ s.y -= 2.2; s.x += Math.sin(fd / 9 + i) * 0.8; s.alpha = fd <= 55 ? 0.85 : Math.max(0, 0.85 - (fd - 55) / 45); }); // alpha penuh ditahan ~2,75 detik saat arwah naik, baru memudar perlahan
+    if (fd % 6 === 0) spawnOrb(w * (0.3 + Math.random() * 0.4), gy - Math.random() * 60);
+    if (fd > 102){ clearInterval(rise); spirits.forEach(s => s.visible = false); }
+  }, 50);
+  await wait(4300);
+  SFX.sparkle();
+  await say("Mama Gufron", "Selesai, Bima. Laras (Kuntilanak), Genderuwo, Sundel Bolong, dan Nenek Gayung — semua sudah pulang. Desa bisa tidur nyenyak malam ini.");
+  await say("Bima", "Kita berhasil, Ma! Terima kasih sudah menemaniku.");
+  await fadeTo(1);
+  const mins = Math.max(1, Math.round((Date.now() - G.startTime) / 60000));
+  document.getElementById("tamatWaktu").textContent = "Petualangan selesai dalam waktu sekitar " + mins + " menit.";
+  document.getElementById("tamatScreen").style.display = "flex";
+}
+
+/* ============================================================
+   INTRO SCENE
+   ============================================================ */
+async function sceneIntro(n){
+  G.busy = true;
+  await showSceneCard(n); // panel penjelasan hantu dulu, baru dialog pembuka
+  const { w } = world();
+  // Mama Gufron berjalan masuk ke posnya
+  const g = ACT.gufron; const targetX = w * [0.16, 0.14, 0.13, 0.12, 0.13][n];
+  g.x = w * 0.02; let fd = 0;
+  const gw = setInterval(()=>{ fd++; g.frame = 1 + (fd % 3); g.x += 3.2; if (g.x >= targetX){ g.x = targetX; g.frame = 0; clearInterval(gw); } }, 50);
+  await walkTo(w * [0.30, 0.26, 0.24, 0.22, 0.24][n]);
+  await wait(600);
+  if (n === 0){
+    await say("Mama Gufron", "Kita sampai, Bima. Pohon Waru — tempat Laras hilang tujuh malam lalu, dan arwahnya kini bergentayangan sebagai Kuntilanak.");
+    await say("Bima", "Aku tidak takut, Ma. Kita pulangkan dia malam ini juga.");
+    await say("Mama Gufron", "Bagus. Klik aku kapan pun untuk petunjuk. Sekarang carilah paku besi dan palu di sekitar sini.");
+  } else if (n === 1){
+    await say("Mama Gufron", "Rumah Tua. Penghuninya Genderuwo hitam — besar, berbulu hitam, dan benci bunyi kentongan.");
+    await say("Bima", "Pemukul kayunya ada di meja sebelah kanan itu, Ma. Dan kentongan lonjongnya tergantung di balok tengah ruangan.");
+    await say("Mama Gufron", "Betul. Ambil pemukulnya, lalu pukul kentongan itu sekeras-kerasnya.");
+  } else if (n === 2){
+    await say("Mama Gufron", "Sumur Tua. Perempuan itu… Sundel Bolong. Ia menunggu sisir cendananya yang jatuh ke sumur ini bertahun-tahun lalu.");
+    await say("Bima", "Aku akan mengambilnya dengan timba dan tali, Ma. Lalu mengembalikannya padanya.");
+  } else if (n === 3){
+    await say("Mama Gufron", "Hutan Bambu. Sssth… itu Nenek Gayung di dekat sungai. Ingat: dia akan memanggilmu, tapi JANGAN dijawab dulu.");
+    await say("Bima", "Aku harus menemukan gayung kayunya yang hilang di rimbun bambu dulu, ya Ma?");
+    await say("Mama Gufron", "Tepat. Diam, cari gayungnya, kembalikan — dia akan pulang dengan damai.");
+  } else {
+    await say("Mama Gufron", "Makam Beringin. Tempat terakhir, Bima. Nisan besar di tengah itu pusat berkumpulnya arwah desa ini.");
+    await say("Bima", "Gantungkan lentera di nisan besar, nyalakan, dan semua arwah pulang. Baik, Ma. Aku siap.");
+  }
+  G.busy = false;
+}
+
+/* ============================================================
+   INTERAKSI: ambil benda & klik
+   ============================================================ */
+async function pickupProp(prop){
+  const names = { paku: "Paku besi besar, berkarat di ujungnya tapi masih tajam. Ini dia yang kucari!",
+    palu: "Palu kayu yang berat. Pas untuk memukul paku besi.",
+    tangga: "Tangga kayu tua bersandar di batang waru. Masih kokoh untuk dipanjat.",
+    pemukul: "Pemukul kayu dari kayu nangka. Keras dan berat — cocok untuk kentongan.",
+    timba: "Timba kayu dengan tali pegangan. Masih bagus untuk menimba air sumur.",
+    tali: "Gulungan tali ijuk yang kuat. Cukup panjang untuk mencapai dasar sumur.",
+    lentera: "Lentera kuningan tua. Kaca dan sumbunya masih utuh." };
+  if (prop.id === "tangga"){
+    await say("Bima", names.tangga);
+  } else {
+    spawnSparkle(prop.x, prop.y - 30, 8);
+    await say("Bima", names[prop.id] || "Kubawa benda ini.");
+  }
+  giveItem(prop.id);
+  PROPS = PROPS.filter(p => p !== prop);
+}
+function hotspotAt(wx, wy){
+  // benda yang bisa diambil dicek lebih dulu: targetnya kecil dan tepat
+  for (const p of PROPS){
+    const { h } = world(); const fr = ITEM_ICON[p.id]; if (!fr) continue;
+    const hh = p.hFrac * h, ww = hh * (FW(fr) / FH(fr));
+    if (wx >= p.x - ww / 2 - 46 && wx <= p.x + ww / 2 + 46 && wy >= p.y - hh - 38 && wy <= p.y + 24)
+      return { prop: p };
+  }
+  // tokoh (hotspot dinamis) dicek sebelum kawasan latar: mengklik tubuh tokoh
+  // harus selalu mengenai tokohnya, bukan daerah di belakangnya
+  for (let pass = 0; pass < 2; pass++){
+    for (let i = HOTSPOTS.length - 1; i >= 0; i--){
+      const hs = HOTSPOTS[i];
+      if ((pass === 0) !== !!hs.dyn) continue;
+      let r;
+      if (hs.dyn){
+        const a = hs.dyn(); if (!a || !a.visible) continue;
+        const { h } = world(); const fr = a.frames[a.frame]; if (!fr) continue;
+        const hh = a.hFrac * h, ww = hh * (FW(fr) / FH(fr));
+        r = { x: a.x - ww / 2, y: a.y - hh, w: ww, h: hh };
+      } else r = hs;
+      if (wx >= r.x && wx <= r.x + r.w && wy >= r.y && wy <= r.y + r.h) return { hs, r };
+    }
+  }
+  return null;
+}
+async function handleClick(wx, wy){
+  if (G.busy || !G.started) return;
+  const hit = hotspotAt(wx, wy);
+  const item = G.selected;
+  if (hit && hit.prop){
+    G.busy = true; clearSelection();
+    await walkTo(hit.prop.x + (BIMA.x < hit.prop.x ? -55 : 55));
+    BIMA.facing = hit.prop.x >= BIMA.x ? 1 : -1;
+    await pickupProp(hit.prop);
+    G.busy = false; return;
+  }
+  if (hit && hit.hs){
+    const hs = hit.hs;
+    let standX;
+    if (hs.dyn){ const a = hs.dyn(); standX = a.x + (hs.standOff || -160) * (BIMA.x < a.x ? 1 : -1) * (Math.abs(BIMA.x - a.x) > 10 ? 1 : 1); standX = BIMA.x < a.x ? a.x + (hs.standOff || -160) : a.x - (hs.standOff || -160); }
+    else standX = hs.standX;
+    G.busy = true;
+    await walkTo(standX);
+    if (hs.dyn){ const a = hs.dyn(); BIMA.facing = a.x >= BIMA.x ? 1 : -1; }
+    else BIMA.facing = (hs.x + hs.w / 2) >= BIMA.x ? 1 : -1;
+    try { await hs.action(item); } catch(e){ console.error(e); }
+    if (G.selected === item && item) { /* pilihan benda dipertahankan bila sekuens gagal */ }
+    G.busy = false; return;
+  }
+  // klik tanah: berjalan
+  clearSelection();
+  walkTo(wx);
+}
+cv.addEventListener("pointerdown", (e)=>{
+  audio();
+  if (advanceDialog()) return;
+  if (!G.started || G.busy) return;
+  const p = toWorld(e.clientX, e.clientY);
+  handleClick(p.x, Math.min(p.y, groundY()));
+});
+const tooltip = document.getElementById("tooltip");
+cv.addEventListener("pointermove", (e)=>{
+  if (!G.started || G.busy){ tooltip.style.display = "none"; return; }
+  const p = toWorld(e.clientX, e.clientY);
+  const hit = hotspotAt(p.x, p.y);
+  if (hit){
+    tooltip.textContent = hit.prop ? ITEM_DEFS[hit.prop.id].name + " (ambil)" : hit.hs.name;
+    tooltip.style.left = e.clientX + "px"; tooltip.style.top = e.clientY + "px";
+    tooltip.style.display = "block"; cv.style.cursor = "pointer";
+  } else { tooltip.style.display = "none"; cv.style.cursor = "default"; }
+});
+cv.addEventListener("pointerleave", ()=>{ tooltip.style.display = "none"; });
+/* ---------------- Navigasi keyboard ----------------
+   Tab: sorot hotspot/benda bergantian • Enter: pakai yang tersorot
+   Panah kiri/kanan: Bima melangkah • Spasi/Enter: lanjut dialog */
+let kbFocus = -1;
+function kbTargets(){
+  const list = [];
+  for (const p of PROPS) list.push({ kind: "prop", ref: p, label: ITEM_DEFS[p.id].name + " (ambil)" });
+  for (const hs of HOTSPOTS) list.push({ kind: "hs", ref: hs, label: hs.name });
+  return list;
+}
+function kbRect(tgt){
+  const { h } = world();
+  if (tgt.kind === "prop"){
+    const p = tgt.ref, fr = ITEM_ICON[p.id]; if (!fr) return null;
+    const hh = p.hFrac * h, ww = hh * (FW(fr) / FH(fr));
+    return { x: p.x - ww / 2 - 10, y: p.y - hh - 10, w: ww + 20, h: hh + 26 };
+  }
+  const hs = tgt.ref;
+  if (hs.dyn){
+    const a = hs.dyn(); if (!a || !a.visible) return null;
+    const fr = a.frames[a.frame]; if (!fr) return null;
+    const hh = a.hFrac * h, ww = hh * (FW(fr) / FH(fr));
+    return { x: a.x - ww / 2 - 8, y: a.y - hh - 8, w: ww + 16, h: hh + 16 };
+  }
+  return { x: hs.x - 6, y: hs.y - 6, w: hs.w + 12, h: hs.h + 12 };
+}
+window.addEventListener("keydown", (e)=>{
+  if (e.code === "Space" || e.code === "Enter"){
+    if (advanceDialog()){ e.preventDefault(); return; }
+    if (e.code === "Enter" && kbFocus >= 0 && !G.busy && G.started && dlgChoices.style.display !== "flex"){
+      const tgt = kbTargets()[kbFocus];
+      if (tgt){
+        if (tgt.kind === "prop") handleClick(tgt.ref.x, tgt.ref.y - 10);
+        else { const r = kbRect(tgt); if (r) handleClick(r.x + r.w / 2, r.y + r.h / 2); }
+      }
+      e.preventDefault(); return;
+    }
+    if (e.code === "Space") e.preventDefault();
+  }
+  if (e.code === "Tab" && G.started && dlgChoices.style.display !== "flex"){
+    e.preventDefault();
+    const list = kbTargets(); if (!list.length) return;
+    kbFocus = ((kbFocus + (e.shiftKey ? -1 : 1)) % list.length + list.length) % list.length;
+    hintBar.innerHTML = "Sorotan keyboard: <b>" + list[kbFocus].label + "</b> — tekan Enter untuk memakai, Tab untuk berpindah.";
+  }
+  if ((e.code === "ArrowRight" || e.code === "ArrowLeft") && G.started && !G.busy && !dlgResolve){
+    kbFocus = -1;
+    walkTo(BIMA.x + (e.code === "ArrowRight" ? 180 : -180));
+  }
+});
+
+/* ============================================================
+   RENDER LOOP
+   ============================================================ */
+let lastT = 0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016); lastT = ts;
+  const t = ts / 1000;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#06090f"; ctx.fillRect(0, 0, VW, VH);
+  if (!BGS.length || !G.started && BGS.length === 0) return;
+  const bg = BGS[G.scene]; if (!bg) return;
+  const { w, h } = world(); const v = view(); const gy = groundY();
+
+  // latar
+  ctx.drawImage(bg, v.camX, v.camY, VW / v.s, VH / v.s, 0, 0, VW, VH);
+
+  updateBima(dt);
+
+  /* --- perilaku aktor --- */
+  const g = ACT.gufron;
+  if (g){ // asap rokok Mama Gufron: naik bergulung, melayang perlahan
+    smokeTimer -= dt;
+    const fr = g.frames[g.frame];
+    if (smokeTimer <= 0 && fr){ smokeTimer = 0.14; const gw2 = g.hFrac * h * (FW(fr) / FH(fr)); spawnSmoke(g.x + (g.flip ? -1 : 1) * gw2 * 0.30, g.y - g.hFrac * h * 0.68); }
+    if (fr){ // bara rokok berdenyut
+      const gw2 = g.hFrac * h * (FW(fr) / FH(fr));
+      const ex = (g.x + (g.flip ? -1 : 1) * gw2 * 0.30 - v.camX) * v.s, ey = (g.y - g.hFrac * h * 0.68 - v.camY) * v.s;
+      ctx.save(); ctx.globalAlpha = 0.65 + Math.sin(t * 7) * 0.3; ctx.fillStyle = "#ff9a3c";
+      ctx.beginPath(); ctx.arc(ex, ey, 2.2 * v.s + 1, 0, 7); ctx.fill(); ctx.restore();
+    }
+  }
+  if (ACT.kunti && ACT.kunti.visible){ // melayang + TANGAN BERGERAK menggapai: frame 0 tangan di sisi badan -> frame 1 satu tangan terulur -> frame 2 dua tangan terangkat menggapai (ditahan sejenak) -> kembali turun; ditambah bob melayang
+    const KSEQ = [0, 1, 2, 2, 1];
+    ACT.kunti.frame = KSEQ[Math.floor(t * 1.8) % KSEQ.length];
+    ACT.kunti.bob = Math.sin(t * 1.3) * 13;
+    ACT.kunti.x += Math.sin(t * 0.5) * 0.12;
+  }
+  if (ACT.gend && ACT.gend.visible && !G.flags.done){ // Genderuwo berpatroli jalan berat
+    const gd = ACT.gend; gd.patrol = true;
+    gd.x += gendDir * 52 * dt;
+    if (gd.x > w * 0.52) gendDir = -1; if (gd.x < w * 0.16) gendDir = 1;
+    gd.flip = gendDir < 0;
+    gd.distAcc = (gd.distAcc || 0) + 52 * dt;
+    if (gd.distAcc > 62){ gd.distAcc = 0; gd.frame = (gd.frame + 1) % 4; }
+  }
+  if (ACT.sundel && ACT.sundel.visible && !G.flags.done){ ACT.sundel.bob = Math.sin(t * 1.1) * 2.5; ACT.sundel.x += Math.sin(t * 0.6) * 0.1; }
+  if (ACT.nenek && ACT.nenek.visible && ACT.nenek.state !== "berhenti" && !G.flags.done){
+    const nk = ACT.nenek; nk.timer += dt;
+    if (nk.state === "siram"){
+      nk.frame = 1; // menuang air (aliran air terlukis pada pose ini)
+      if (nk.timer > 2.3){ nk.state = "ciduk"; nk.timer = 0; }
+    } else if (nk.state === "ciduk"){
+      nk.frame = 0;
+      if (nk.timer > 1.6){ nk.state = "geser"; nk.timer = 0; }
+    } else if (nk.state === "geser"){
+      nk.frame = 2; nk.x -= 14 * dt; // berjalan membungkuk pelan
+      if (nk.timer > 1.4){ nk.state = "siram"; nk.timer = 0; nk.x += 20; }
+    }
+    // Nenek memanggil berkala (gelembung suara)
+    nenekCallTimer -= dt;
+    if (nenekCallTimer <= 0){ nenekCallTimer = 9; nk.callUntil = t + 3.2; }
+  }
+  if (G.flags.lanternLit && G.scene === 4){ // cahaya lentera finale
+    const lx = (w * 0.505 - v.camX) * v.s, ly = (h * 0.70 - 6 - v.camY) * v.s;
+    const flick = 1 + Math.sin(t * 11) * 0.05 + Math.sin(t * 23) * 0.03;
+    const gr = ctx.createRadialGradient(lx, ly, 0, lx, ly, 190 * v.s * flick);
+    gr.addColorStop(0, "rgba(255,214,120,.5)"); gr.addColorStop(.5, "rgba(255,180,80,.16)"); gr.addColorStop(1, "rgba(255,170,60,0)");
+    ctx.save(); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(lx, ly, 190 * v.s * flick, 0, 7); ctx.fill(); ctx.restore();
+    if (Math.random() < dt * 2.2) spawnOrb(w * (0.35 + Math.random() * 0.3), gy - 20);
+  }
+
+  /* --- gambar benda di tanah --- */
+  for (const p of PROPS){
+    const fr = ITEM_ICON[p.id]; if (!fr) continue;
+    const hh = p.hFrac * h, ww = hh * (FW(fr) / FH(fr));
+    const sx = (p.x - v.camX) * v.s, sy = (p.y - v.camY) * v.s;
+    ctx.drawImage(fr, sx - ww * v.s / 2, sy - hh * v.s, ww * v.s, hh * v.s);
+    if (!p.painted){ // kilau penanda benda bisa diambil
+      const tw = 0.6 + Math.sin(t * 4 + p.x) * 0.4;
+      ctx.save(); ctx.globalAlpha = tw; ctx.fillStyle = "#ffe9a8";
+      const gx = sx + ww * v.s * 0.32, gyx = sy - hh * v.s * 0.85;
+      ctx.beginPath(); ctx.arc(gx, gyx, 2.6 * v.s, 0, 7); ctx.fill(); ctx.restore();
+    }
+  }
+  if (G.flags.lanternLit && G.scene === 4){
+    const fr = ITEM_ICON.lentera; const hh = 0.115 * h, ww = hh * (FW(fr) / FH(fr));
+    ctx.drawImage(fr, (w * 0.505 - v.camX) * v.s - ww * v.s / 2, (h * 0.715 - v.camY) * v.s - hh * v.s, ww * v.s, hh * v.s);
+  }
+
+  /* --- gambar aktor (urut dari belakang) --- */
+  const drawList = Object.values(ACT).filter(a => a.visible);
+  drawList.sort((a, b) => a.y - b.y);
+  for (const a of drawList) drawActor(a, t);
+  drawBima(t);
+
+  /* --- gelembung panggilan Nenek Gayung --- */
+  const nk = ACT.nenek;
+  if (nk && nk.visible && nk.callUntil && t < nk.callUntil && !G.flags.done){
+    const bx = (nk.x - v.camX) * v.s, by = (nk.y - nk.hFrac * h - 26 - v.camY) * v.s;
+    ctx.save();
+    ctx.font = "600 " + Math.round(15 * v.s + 4) + "px Georgia, serif";
+    const txt = "Nak… Nak…"; const twd = ctx.measureText(txt).width + 22;
+    ctx.fillStyle = "rgba(10,13,22,.88)"; ctx.strokeStyle = "#8a6d3b";
+    ctx.beginPath(); ctx.roundRect(bx - twd / 2, by - 30, twd, 30, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffe9a8"; ctx.textAlign = "center"; ctx.fillText(txt, bx, by - 9);
+    ctx.restore();
+  }
+
+  /* --- sorotan fokus keyboard --- */
+  if (kbFocus >= 0 && G.started){
+    const list = kbTargets();
+    if (kbFocus >= list.length) kbFocus = -1;
+    else {
+      const r = kbRect(list[kbFocus]);
+      if (r){
+        const rx = (r.x - v.camX) * v.s, ry = (r.y - v.camY) * v.s;
+        ctx.save();
+        ctx.strokeStyle = "#ffd75e"; ctx.lineWidth = 2.5; ctx.setLineDash([9, 6]); ctx.lineDashOffset = -t * 30;
+        ctx.beginPath(); ctx.roundRect(rx, ry, r.w * v.s, r.h * v.s, 10); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "700 " + Math.round(14 * v.s + 4) + "px system-ui, sans-serif";
+        const label = list[kbFocus].label, twd = ctx.measureText(label).width + 18;
+        ctx.fillStyle = "rgba(8,10,18,.92)"; ctx.strokeStyle = "#8a6d3b"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(rx + r.w * v.s / 2 - twd / 2, ry - 32, twd, 26, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffe9a8"; ctx.textAlign = "center"; ctx.fillText(label, rx + r.w * v.s / 2, ry - 13);
+        ctx.restore();
+      }
+    }
+  }
+
+  updateParticles(dt); drawParticles();
+
+  // kilau bintang sesekali di langit (kunang-kunang lukisan terasa hidup)
+  if (Math.random() < dt * 0.7) spawnSparkle(v.camX + Math.random() * (VW / v.s), v.camY + Math.random() * h * 0.5, 1, "#ffd98a");
+}
+requestAnimationFrame(loop);
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+/* Tombol Mulai dikunci sampai aset selesai dimuat. Tanpa kunci ini, klik yang
+   terlalu dini menjalankan setupScene() saat BGS masih kosong -> melempar
+   error -> fade hitam (opacity 1) tidak pernah dibuka -> layar hitam total.
+   Pemuatan sendiri dibuat tangguh (lihat loadImgRetry): antrean kecil + coba
+   ulang per gambar + cadangan per aset, jadi satu gambar yang gagal di klien
+   tidak lagi mengunci pemain di layar judul. */
+let bootState = "loading"; // loading | ready | error
+const btnStart = document.getElementById("btnStart");
+btnStart.disabled = true; btnStart.textContent = "Memuat aset…";
+btnStart.style.opacity = ".65"; btnStart.style.cursor = "wait";
+function btnStartReady(label){
+  btnStart.disabled = false; btnStart.textContent = label;
+  btnStart.style.opacity = ""; btnStart.style.cursor = "";
+}
+(async function boot(){
+  // Semua berkas yang dibutuhkan: 5 latar + frame tokoh yang sudah dipotong
+  // saat build + ikon benda. Tidak ada pemrosesan piksel di sini — gambar
+  // yang termuat langsung digambar, jadi asal-usul/origin berkas tidak
+  // berpengaruh (lihat catatan di blok Aset).
+  const jobs = [];
+  ASSET.bg.forEach((src, i)=> jobs.push({ key: "bg" + i, src: src }));
+  Object.keys(FRAME_FILES).forEach(key => FRAME_FILES[key].forEach((src, i)=> jobs.push({ key: "fr:" + key + ":" + i, src: src })));
+  Object.keys(ITEM_FILES).forEach(id => jobs.push({ key: "item:" + id, src: ITEM_FILES[id] }));
+
+  const got = {};
+  let doneCount = 0;
+  await runPool(jobs, 3, async job => {
+    got[job.key] = await loadImgRetry(job.src);
+    doneCount++;
+    btnStart.textContent = "Memuat aset… (" + doneCount + "/" + jobs.length + ")";
+  });
+  const failedSrc = jobs.filter(j => !got[j.key]).map(j => j.src);
+  if (failedSrc.length){
+    console.warn("Aset gagal dimuat, memakai cadangan:", failedSrc);
+    // Jalur gagal per aset: beri tahu nama file di layar judul, tapi game
+    // TETAP bisa dimainkan — scene/aset itu memakai latar polos / siluet
+    // transparan cadangan, bukan layar hitam total.
+    const bw = document.getElementById("bootWarn");
+    bw.textContent = "Sebagian gambar tidak termuat (" + failedSrc.map(s => s.split("/").pop()).join(", ") +
+      ") — bagian itu tampil polos dulu, game tetap bisa dimainkan sampai TAMAT.";
+    bw.style.display = "block";
+  }
+
+  try {
+    BGS = ASSET.bg.map((src, i)=> got["bg" + i] || placeholderBg(i));
+    // Frame yang gagal dimuat diganti frame transparan HANYA pada pose itu;
+    // pose lain dari tokoh yang sama tetap tampil.
+    Object.keys(FRAME_FILES).forEach(key => {
+      SPR[key] = FRAME_FILES[key].map((src, i)=> got["fr:" + key + ":" + i] || placeholderFrame());
+    });
+    // ikon yang hilang diisi frame transparan agar tas & hotspot tetap jalan
+    Object.keys(ITEM_DEFS).forEach(id => { ITEM_ICON[id] = got["item:" + id] || placeholderFrame(96, 96); });
+    G.inventory = ["senter", "korek"]; renderInv();
+    setupScene(0);
+    setFade(1);
+    bootState = "ready";
+    btnStartReady("Mulai Bermain");
+  } catch(err){
+    console.error("Gagal menyiapkan game:", err);
+    bootState = "error";
+    // Tampilkan error DI DALAM kartu judul (z-50, di atas fade hitam) —
+    // kotak dialog biasa berada di bawah fade sehingga tidak akan terlihat.
+    const be = document.getElementById("bootError");
+    be.textContent = "Game gagal disiapkan. Coba muat ulang halaman ini.";
+    be.style.display = "block";
+    btnStartReady("Coba Lagi");
+  }
+})();
+
+document.getElementById("btnStart").addEventListener("click", async ()=>{
+  if (bootState === "error"){ location.reload(); return; }
+  if (bootState !== "ready") return; // aset belum siap: jangan mulai dulu
+  audio(); SFX.chime();
+  document.getElementById("titleScreen").style.display = "none";
+  G.started = true; G.startTime = Date.now();
+  try { await gotoScene(0); }
+  catch(e){ console.error(e); setFade(0); }
+});
+document.getElementById("btnAgain").addEventListener("click", ()=>{ location.reload(); });
+</script>
+</body>
+</html>
